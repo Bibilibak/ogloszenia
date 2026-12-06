@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ogłoszenia — próba</title>
+<style>
+/* VOICE: spokojne narzędzie do pracy, telefon w jednej ręce
+   IDEA: kartka Anastazji z literami F/O/V/A, tylko cyfrowa
+   PICTURE: sama apka — lista przedmiotów i kroki dodawania
+   COLOUR and TYPE: kolory z prototypu, kolory platform jako akcenty; system-ui
+   LAYOUT: jedna kolumna, duże przyciski, przyklejony pasek na dole w krokach */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6f5f2,#16171a);--card:light-dark(#fff,#202226);--ink:light-dark(#1f2328,#ecebe7);
+  --mute:light-dark(#6b7280,#a1a1aa);--line:light-dark(#e5e3de,#34363b);--acc:light-dark(#2f6f5e,#5fb39b);
+  --acc2:light-dark(#e8f2ee,#1f3a32);--onacc:light-dark(#fff,#0e1a16);--warn:light-dark(#b45309,#f0b35a);--warnbg:light-dark(#fef3c7,#3a2e14);
+  --F:#1877f2;--O:#23e5db;--Oi:#002f34;--V:#09b1ba;--A:#ff5a00;--E:#e53238}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);overflow-x:clip}
+header{display:flex;align-items:center;gap:10px;padding:12px max(4vw,14px);background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;cursor:pointer}
+.tag{font-size:13px;color:var(--mute)}
+nav{margin-left:auto;display:flex;gap:8px}
+button{font:inherit;font-size:15px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;min-height:44px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:600}
+button.on{background:var(--acc2);border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:760px;margin:16px auto 96px;padding:0 max(3vw,12px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.item{display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .thumb{grid-row:span 3}
+.item .top{display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+.item .top b{overflow-wrap:anywhere}
+.item .pr{white-space:nowrap;font-weight:600}
+.item .bot{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.item.sold .top,.item.sold .thumb{opacity:.5}
+.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--line);display:block}
+.pl{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:0;border-radius:10px;font-weight:700;font-size:14px;border:2px dashed var(--line);color:var(--mute);background:transparent;padding:0}
+.pl.done{border:2px solid transparent;color:#fff}
+.pl.done.F{background:var(--F)}.pl.done.O{background:var(--Oi)}.pl.done.V{background:var(--V)}.pl.done.A{background:var(--A)}.pl.done.E{background:var(--E)}
+.go{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.go:last-child{border-bottom:0}
+.go b{flex:1;min-width:120px}
+.go .pl{width:32px;height:32px;font-size:13px}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;background:var(--card)}
+.pl.gone{border:2px solid var(--line);color:var(--mute);text-decoration:line-through}
+.badge{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--line);margin-left:auto}
+.badge.ok{background:var(--acc2);color:var(--acc)}
+.alert{background:var(--warnbg);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,textarea,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;color:var(--mute);cursor:pointer;font-size:16px}
+.drop b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px}
+.ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph span{position:absolute;left:4px;top:4px;font-size:12px;background:rgba(0,0,0,.65);color:#fff;padding:1px 6px;border-radius:6px}
+.ph button{position:absolute;right:4px;top:4px;min-height:0;width:28px;height:28px;padding:0;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:16px;line-height:1}
+.ph .mv{top:auto;bottom:4px;width:34px;height:34px;font-size:15px}
+.ph .mv.l{left:4px;right:auto}
+.ph.cover{outline:3px solid var(--acc);outline-offset:-3px}
+.ph .fx{position:absolute;left:4px;top:auto;bottom:44px;font-size:11px;background:var(--acc);color:var(--onacc)}
+.links{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.links a{min-height:36px;padding:6px 12px;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:14px;font-size:13px}
+.steps div{padding:6px 4px;border-radius:8px;background:var(--line);color:var(--mute);text-align:center}
+.steps div.cur{background:var(--acc);color:var(--onacc)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:space-between;z-index:5}
+.bar button{flex:1;max-width:360px}
+.ai{background:var(--acc2);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.ai.err{background:var(--warnbg)}
+.why{font-size:14px;color:var(--mute);margin-top:6px;white-space:pre-wrap}
+.price{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700}
+.price input{width:140px;font-size:22px;font-weight:700}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.cnt{font-size:13px;color:var(--mute);text-align:right}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="home">Ogłoszenia</h1>
+  <span class="tag" id="store">próba</span>
+  <nav><button class="pri" id="btnNew">+ Nowy przedmiot</button></nav>
+</header>
+
+<main>
+  <section id="list">
+    <div id="soldAlert"></div>
+    <div class="card">
+      <div class="tabs" id="lTabs"></div>
+      <p class="mute" style="margin-top:4px">Dotknij litery, żeby oznaczyć ogłoszenie jako wystawione albo zdjęte. Dotknij nazwy, żeby zobaczyć gotowe teksty. F – Facebook Marketplace, O – OLX, V – Vinted, A – Allegro Lokalnie, E – eBay.</p>
+      <div id="rows"><p class="mute">Wczytuję…</p></div>
+    </div>
+  </section>
+
+  <section id="new" class="hidden">
+    <div class="steps" id="steps"></div>
+
+    <div id="s1" class="card">
+      <h2>1. Zdjęcia</h2>
+      <label class="drop" for="file"><b>Dodaj zdjęcia</b>Zrób zdjęcie aparatem albo wybierz z galerii. Możesz dodać kilka.</label>
+      <input type="file" id="file" accept="image/*" multiple class="hidden">
+      <div class="photos" id="photos"></div>
+      <p class="mute">Pierwsze zdjęcie jest okładką. Strzałkami ◀ ▶ ustawiasz kolejność. Ta kolejność zostaje zapisana i tak samo zapiszesz zdjęcia na telefon. Do rozpoznania przedmiotu Claude dostaje do 6 pierwszych zdjęć.</p>
+      <label for="hint">Coś jeszcze dla AI? (nieobowiązkowe)</label>
+      <textarea id="hint" style="min-height:96px" placeholder="np. Autor obrazu: Ryszard Ptaszyński, olej na płótnie. Uwzględnij autora w wycenie. Rozjaśnij zdjęcia i przytnij ramę."></textarea>
+      <p class="mute" style="margin-top:4px">Napisz to, czego nie widać na zdjęciach (autor, marka, wiek, skąd pochodzi), czego poszukać przy wycenie albo jak poprawić zdjęcia.</p>
+    </div>
+
+    <div id="s2" class="card hidden">
+      <h2>2. Co to jest i ile kosztuje</h2>
+      <div id="aiBox" class="ai hidden"></div>
+      <label for="name">Nazwa</label>
+      <input id="name" placeholder="np. Torba lodówka 20 l">
+      <label for="cond">Stan</label>
+      <select id="cond"><option>Nowy</option><option>Jak nowy</option><option selected>Używany, dobry stan</option><option>Używany, ślady użytkowania</option><option>Uszkodzony</option></select>
+      <label for="cat">Kategoria</label>
+      <input id="cat" placeholder="np. Dom i ogród › Turystyka">
+      <label for="details">Szczegóły (marka, wymiary, wady…)</label>
+      <textarea id="details" placeholder="np. Marka Campingaz, 20 l, zamek działa, mała plamka w środku"></textarea>
+      <label for="price">Cena</label>
+      <div class="price"><input id="price" type="number" inputmode="numeric"> zł</div>
+      <div class="why" id="why"></div>
+      <div id="look"></div>
+      <label for="pickup">Odbiór i wysyłka</label>
+      <input id="pickup" value="Odbiór osobisty Podkowa Leśna lub wysyłka">
+      <label for="hint2">Dopowiedz coś AI i rozpoznaj jeszcze raz</label>
+      <textarea id="hint2" style="min-height:80px" placeholder="np. To nie jest kopia, obraz jest sygnowany. Zdjęcie 2 jest za ciemne."></textarea>
+      <div class="row" style="margin-top:10px"><button id="btnRe">Rozpoznaj jeszcze raz</button></div>
+    </div>
+
+    <div id="s3" class="card hidden">
+      <h2>3. Gdzie wystawić</h2>
+      <div class="row" id="pick"></div>
+    </div>
+
+    <div id="s4" class="card hidden">
+      <h2>4. Gotowe ogłoszenie</h2>
+      <p class="mute" style="margin-top:-4px">Jedno ogłoszenie na wszystkie platformy. Możesz je poprawić, a potem kopiujesz i wklejasz.</p>
+      <div id="genBox" class="ai hidden"></div>
+      <label for="outTitle">Tytuł</label>
+      <input id="outTitle"><div class="cnt" id="tCnt"></div>
+      <div class="row"><button data-copy="outTitle">Kopiuj tytuł</button></div>
+      <label for="outDesc">Opis</label>
+      <textarea id="outDesc" style="min-height:240px"></textarea>
+      <div class="row" style="margin-top:6px"><button data-copy="outDesc">Kopiuj opis</button><button id="btnGen">Napisz od nowa</button><span id="cp" class="mute"></span></div>
+    </div>
+    <div id="s4go" class="card hidden">
+      <h2>Wystaw po kolei</h2>
+      <p class="mute" style="margin-top:-4px">Otwórz serwis, wklej tytuł i opis, dodaj zdjęcia z galerii i wpisz cenę. Wybrane platformy zapiszą się jako „Wystawione”. Jeśli gdzieś nie wystawisz, dotknij przycisku, żeby to odznaczyć.</p>
+      <div class="row dlrow hidden" style="margin-bottom:6px"><button data-dl="draft">Zapisz zdjęcia na telefon (w kolejności)</button><span class="mute dlmsg"></span></div>
+      <div id="go"></div>
+    </div>
+  </section>
+
+  <section id="view" class="hidden">
+    <div class="card">
+      <h2 id="vName"></h2>
+      <div class="photos" id="vPh" style="margin-top:0;margin-bottom:8px"></div>
+      <div class="row dlrow hidden" id="vDl"><button data-dl="view">Zapisz zdjęcia na telefon (w kolejności)</button><span class="mute dlmsg"></span></div>
+      <p class="mute" id="vMeta"></p>
+      <label for="vTitle">Tytuł</label>
+      <input id="vTitle">
+      <div class="row" style="margin-top:6px"><button data-copy="vTitle">Kopiuj tytuł</button></div>
+      <label for="vDesc">Opis</label>
+      <textarea id="vDesc" style="min-height:240px"></textarea>
+      <div class="row" style="margin-top:6px"><button data-copy="vDesc">Kopiuj opis</button><button id="vSave">Zapisz poprawki</button><span id="vCp" class="mute"></span></div>
+    </div>
+    <div class="card"><h2>Otwórz serwis</h2><div id="vGo"></div></div>
+    <div class="row"><button id="vBack">← Lista</button><button id="vDel">Usuń przedmiot</button></div>
+  </section>
+</main>
+
+<div class="bar hidden" id="bar"><button id="back">Wstecz</button><button class="pri" id="next">Dalej</button></div>
+
+<script>
+{
+const P={F:'Facebook Marketplace',O:'OLX',V:'Vinted',A:'Allegro Lokalnie',E:'eBay'};
+const URLS={F:'https://www.facebook.com/marketplace/',O:'https://www.olx.pl/adding/',V:'https://www.vinted.pl/items/new',A:'https://allegrolokalnie.pl/o/sprzedaj-teraz',E:'https://www.ebay.pl/sl/sell'};
+const NP=Object.keys(P).length;
+const CONDS=['Nowy','Jak nowy','Używany, dobry stan','Używany, ślady użytkowania','Uszkodzony'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[],db=null,col=null,sample=null,canImg=false,useLocal=false,assets=null,downloads=null;
+let draft=null,cur=1,viewId=null,delArm=false;
+
+/* ---------- przechowywanie ---------- */
+const LKEY='ogloszenia-proba';
+function loadLocal(){try{items=JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){items=[]}renderList()}
+function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(items))}catch(e){}}
+async function put(it){
+  if(useLocal){const i=items.findIndex(x=>x.id===it.id);i<0?items.unshift(it):items[i]=it;saveLocal();renderList();return}
+  const {id,...body}=it;await col.doc(id).set(body);
+}
+async function remove(id){
+  if(useLocal){items=items.filter(x=>x.id!==id);saveLocal();renderList();return}
+  await col.doc(id).delete();
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- lista ---------- */
+let lview='act',armDel=null;
+const dateStr=t=>t?new Date(t).toLocaleDateString('pl-PL',{day:'numeric',month:'long'}):'';
+function renderList(){
+  const al=items.filter(i=>i.sold&&Object.values(i.pl||{}).includes('done'));
+  $('soldAlert').innerHTML=al.map(i=>`<div class="alert"><b>Sprzedane: ${esc(i.name)}.</b> Zdejmij ogłoszenie z: ${Object.keys(P).filter(k=>i.pl[k]==='done').map(k=>P[k]).join(', ')}. Potem dotknij tych liter w archiwum.</div>`).join('');
+  const act=items.filter(i=>!i.sold),arc=items.filter(i=>i.sold).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0));
+  $('lTabs').innerHTML=`<button class="${lview==='act'?'on':''}" data-lv="act">Na sprzedaż (${act.length})</button><button class="${lview==='arc'?'on':''}" data-lv="arc">Archiwum (${arc.length})</button>`;
+  const list=lview==='act'?act:arc;
+  if(!list.length){$('rows').innerHTML=`<p class="mute">${lview==='act'?'Nic nie jest teraz na sprzedaż. Dodaj przedmiot przyciskiem „+ Nowy przedmiot”.':'Archiwum jest puste. Trafiają tu sprzedane przedmioty.'}</p>`;return}
+  $('rows').innerHTML=list.map(it=>{
+    const n=Object.values(it.pl||{}).filter(x=>x==='done').length,id=esc(it.id);
+    const st=it.sold?`<span class="badge">sprzedane ${esc(dateStr(it.soldAt))}</span>`:n===NP?'<span class="badge ok">wszędzie</span>':`<span class="badge">${n}/${NP}</span>`;
+    const del=`<button data-del="${id}">${armDel===it.id?'Na pewno usunąć?':'Usuń'}</button>`;
+    return `<div class="item">
+      ${it.thumb?`<img class="thumb" src="${esc(it.thumb)}" alt="">`:'<span class="thumb"></span>'}
+      <div class="top" data-open="${id}"><b>${esc(it.name)}</b><span class="pr">${it.price?esc(it.price)+' zł':'—'}</span></div>
+      <div class="bot">${Object.keys(P).map(k=>`<button class="pl ${k} ${it.pl?.[k]||''}" title="${P[k]}" data-t="${id}" data-k="${k}">${k}</button>`).join('')}${st}</div>
+      <div class="bot" style="grid-column:2">${it.sold?`<button data-unsell="${id}">Cofnij sprzedaż</button>`:`<button data-sell="${id}">Sprzedane</button>`}${del}</div></div>`}).join('');
+}
+$('lTabs').onclick=e=>{const b=e.target.closest('[data-lv]');if(!b)return;lview=b.dataset.lv;armDel=null;renderList()};
+$('rows').addEventListener('click',e=>{
+  const b=e.target.closest('[data-t],[data-sell],[data-unsell],[data-open],[data-del]');if(!b)return;
+  if(b.dataset.open){openItem(b.dataset.open);return}
+  if(b.dataset.del){const id=b.dataset.del;if(armDel!==id){armDel=id;renderList();return}armDel=null;remove(id).catch(err=>flash(err));return}
+  armDel=null;
+  const it=structuredClone(items.find(x=>x.id===(b.dataset.t||b.dataset.sell||b.dataset.unsell)));if(!it)return;
+  if(b.dataset.sell){it.sold=true;it.soldAt=Date.now()}
+  else if(b.dataset.unsell){it.sold=false;delete it.soldAt;Object.keys(it.pl||{}).forEach(k=>{if(it.pl[k]==='gone')it.pl[k]=''})}
+  else{const k=b.dataset.k;it.pl=it.pl||{};it.pl[k]=it.pl[k]==='done'?(it.sold?'gone':''):'done'}
+  put(it).catch(err=>flash(err));
+});
+function flash(err){$('soldAlert').innerHTML=`<div class="alert">Nie udało się zapisać (${esc(err?.message||err)}). Spróbuj jeszcze raz.</div>`}
+
+function show(v){
+  ['list','new','view'].forEach(s=>$(s).classList.toggle('hidden',s!==v));
+  $('bar').classList.toggle('hidden',v!=='new');$('btnNew').classList.toggle('hidden',v==='new');
+  if(v==='list')renderList();scrollTo(0,0);
+}
+$('home').onclick=()=>show('list');
+
+/* ---------- zdjęcia ---------- */
+function shrink(file,max,q){
+  return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');
+      c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      URL.revokeObjectURL(u);c.toBlob(b=>b?ok({blob:b,url:URL.createObjectURL(b)}):no(new Error('Nie da się odczytać zdjęcia')),'image/jpeg',q)};
+    im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Nie da się odczytać zdjęcia'))};im.src=u});
+}
+function thumbOf(blob){
+  return new Promise(ok=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=160/Math.min(im.width,im.height);
+    c.width=c.height=160;c.getContext('2d').drawImage(im,(160-im.width*s)/2,(160-im.height*s)/2,im.width*s,im.height*s);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};im.src=u});
+}
+$('file').onchange=async e=>{
+  const fs=[...e.target.files];e.target.value='';
+  for(const f of fs){try{draft.photos.push(await shrink(f,1280,.85))}catch(err){}}
+  draft.analyzed=false;renderPhotos();
+};
+function renderPhotos(){
+  const n=draft.photos.length;
+  $('photos').innerHTML=draft.photos.map((p,i)=>`<div class="ph${i?'':' cover'}"><img src="${p.url}" alt="Zdjęcie ${i+1}"><span>${i?i+1:'okładka'}</span>${p.orig?'<span class="fx">poprawione</span>':''}<button data-rm="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button>${i?`<button class="mv l" data-mv="${i}" data-d="-1" aria-label="Przesuń zdjęcie ${i+1} wcześniej">◀</button>`:''}${i<n-1?`<button class="mv" data-mv="${i}" data-d="1" aria-label="Przesuń zdjęcie ${i+1} dalej">▶</button>`:''}</div>`).join('');
+  navBar();
+}
+$('photos').onclick=e=>{
+  const m=e.target.closest('[data-mv]');
+  if(m){const i=+m.dataset.mv,j=i+(+m.dataset.d),a=draft.photos;[a[i],a[j]]=[a[j],a[i]];renderPhotos();return}
+  const b=e.target.closest('[data-rm]');if(!b)return;draft.photos.splice(+b.dataset.rm,1);draft.analyzed=false;renderPhotos()};
+
+/* poprawki zdjęć wskazane przez Claude: obrót, kadr, jasność, kontrast, nasycenie */
+function loadImg(blob){return new Promise((ok,no)=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('zdjęcie'))};im.src=u})}
+const clampN=(v,a,b)=>Math.max(a,Math.min(b,+v||0));
+async function applyEdit(p,ed){
+  const src=p.orig||p,im=await loadImg(src.blob);
+  const rot=[0,90,180,270].includes(+ed.rotate)?+ed.rotate:0,sw=rot%180?im.height:im.width,sh=rot%180?im.width:im.height;
+  const c1=document.createElement('canvas');c1.width=sw;c1.height=sh;const x1=c1.getContext('2d');
+  x1.translate(sw/2,sh/2);x1.rotate(rot*Math.PI/180);x1.drawImage(im,-im.width/2,-im.height/2);
+  let [cx,cy,cw,ch]=Array.isArray(ed.crop)&&ed.crop.length===4?ed.crop.map(v=>clampN(v,0,1)):[0,0,1,1];
+  if(cw<.2||ch<.2){cx=0;cy=0;cw=1;ch=1}cw=Math.min(cw,1-cx);ch=Math.min(ch,1-cy);
+  const W=Math.max(1,Math.round(sw*cw)),H=Math.max(1,Math.round(sh*ch)),c2=document.createElement('canvas');c2.width=W;c2.height=H;
+  const x2=c2.getContext('2d');x2.drawImage(c1,Math.round(sw*cx),Math.round(sh*cy),W,H,0,0,W,H);
+  const br=clampN(ed.brightness,-50,50)*2.55,cf=(100+clampN(ed.contrast,-50,50))/100,sf=(100+clampN(ed.saturation,-50,50))/100;
+  if(br||cf!==1||sf!==1){const d=x2.getImageData(0,0,W,H),a=d.data;
+    for(let k=0;k<a.length;k+=4){let r=(a[k]-128)*cf+128+br,g=(a[k+1]-128)*cf+128+br,b=(a[k+2]-128)*cf+128+br;const y=.299*r+.587*g+.114*b;
+      a[k]=y+(r-y)*sf;a[k+1]=y+(g-y)*sf;a[k+2]=y+(b-y)*sf}
+    x2.putImageData(d,0,0)}
+  const blob=await new Promise(ok=>c2.toBlob(ok,'image/jpeg',.88));if(!blob)throw new Error('zdjęcie');
+  if(!p.orig)p.orig={blob:p.blob,url:p.url};else if(p.url!==p.orig.url)URL.revokeObjectURL(p.url);
+  p.blob=blob;p.url=URL.createObjectURL(blob);
+}
+function undoEdits(){draft.photos.forEach(p=>{if(p.orig){URL.revokeObjectURL(p.url);p.blob=p.orig.blob;p.url=p.orig.url;delete p.orig}});renderPhotos()}
+
+/* zapis zdjęć na telefon, w kolejności, z numerami w nazwie */
+const slugName=s=>(s||'przedmiot').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'przedmiot';
+async function savePhotos(btn,blobs,name){
+  const msg=btn.parentElement.querySelector('.dlmsg');if(!downloads){msg.textContent='Zapisywanie plików nie działa w tym widoku.';return}
+  btn.disabled=true;let ok=0;
+  try{for(let i=0;i<blobs.length;i++){
+    msg.textContent=`Zdjęcie ${i+1} z ${blobs.length}…`;const b=await blobs[i]();
+    await downloads.save({filename:`${slugName(name)}-${String(i+1).padStart(2,'0')}${i?'':'-okladka'}.jpg`,data:b});ok++}
+    msg.textContent=`Zapisane ✓ (${ok}). W galerii zaznaczaj je w kolejności numerów.`}
+  catch(e){msg.textContent=e?.code==='declined'?`Przerwane po ${ok} z ${blobs.length}.`:e?.code==='host_unavailable'?'Ta aplikacja nie zapisuje plików. Otwórz stronę w przeglądarce.':'Nie udało się zapisać ('+(e?.message||e)+').'}
+  btn.disabled=false;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(!b)return;
+  if(b.dataset.dl==='draft')savePhotos(b,draft.photos.map(p=>async()=>p.blob),$('name').value);
+  else{const it=items.find(x=>x.id===viewId);if(it?.photos?.length)savePhotos(b,it.photos.map(id=>async()=>{const r=await fetch('/_blob/'+id);if(!r.ok)throw new Error('brak zdjęcia');return r.blob()}),it.name)}});
+
+/* ---------- kroki ---------- */
+$('btnNew').onclick=()=>{
+  draft={photos:[],pl:Object.fromEntries(Object.keys(P).map(k=>[k,true])),posted:{},analyzed:false,ad:null,adKey:''};
+  ['name','cat','details','price','hint','hint2'].forEach(i=>$(i).value='');$('cond').value='Używany, dobry stan';$('why').textContent='';$('look').innerHTML='';
+  $('aiBox').className='ai hidden';renderPhotos();show('new');step(1);
+};
+function step(s){
+  cur=s;for(let i=1;i<=4;i++)$('s'+i).classList.toggle('hidden',i!==s);$('s4go').classList.toggle('hidden',s!==4);
+  $('steps').innerHTML=['Zdjęcia','Opis i cena','Platformy','Ogłoszenie'].map((t,i)=>`<div class="${i+1===s?'cur':''}">${i+1}. ${t}</div>`).join('');
+  if(s===2&&!draft.analyzed&&draft.photos.length)analyze();
+  if(s===3)renderPick();
+  if(s===4){Object.keys(P).forEach(k=>{if(!(k in draft.posted))draft.posted[k]=true});if(draft.adKey!==adKey())writeAd();else renderAd();renderGo();
+    document.querySelector('#s4go .dlrow').classList.toggle('hidden',!downloads||!draft.photos.length);document.querySelector('#s4go .dlmsg').textContent=''}
+  navBar();scrollTo(0,0);
+}
+function navBar(){
+  $('back').textContent=cur===1?'Anuluj':'Wstecz';
+  $('next').textContent=cur===3?'Napisz ogłoszenie':cur===4?'Zapisz na liście':'Dalej';
+  $('next').disabled=cur===1&&!draft?.photos.length;
+}
+$('back').onclick=()=>cur===1?show('list'):step(cur-1);
+$('next').onclick=()=>cur<4?step(cur+1):saveDraft();
+
+/* ---------- Claude: rozpoznanie i wycena ---------- */
+function aiMsg(box,html,err){$(box).className='ai'+(err?' err':'');$(box).innerHTML=html}
+async function analyze(){
+  if(!sample){aiMsg('aiBox','Rozpoznawanie ze zdjęć działa tylko na claude.ai, po zalogowaniu. Wpisz dane ręcznie.',1);return}
+  if(!canImg){aiMsg('aiBox','W tym widoku Claude nie może oglądać zdjęć. Wpisz dane ręcznie.',1);return}
+  const hint=$('hint').value.trim();
+  aiMsg('aiBox','<span class="spin"></span>Claude ogląda zdjęcia'+(hint?' i czyta Twoje uwagi':'')+'…');$('btnRe').disabled=true;
+  const np=Math.min(6,draft.photos.length);
+  const prompt=`Jesteś asystentem osoby, która sprzedaje używane rzeczy w Polsce (Facebook Marketplace, OLX, Vinted, Allegro Lokalnie). Na zdjęciach (${np}, w kolejności, pierwsze to okładka ogłoszenia) jest jeden przedmiot na sprzedaż.
+${hint?`Sprzedający dopisał (to ważniejsze niż Twoje przypuszczenia ze zdjęć; fakty takie jak autor, marka, wiek czy pochodzenie traktuj jako prawdziwe i uwzględnij je w nazwie, opisie i wycenie):
+---
+${hint}
+---
+`:''}Rozpoznaj przedmiot i zwróć WYŁĄCZNIE obiekt JSON z polami:
+- "name": krótka nazwa do ogłoszenia (rodzaj + marka/autor + model/tytuł, jeśli wiadomo), po polsku
+- "cond": jedno z: ${CONDS.map(c=>'"'+c+'"').join(', ')}
+- "cat": kategoria w stylu OLX, np. "Dom i ogród › Turystyka"
+- "details": 2–5 krótkich zdań: marka lub autor, model, materiał, technika, rozmiar lub wymiary jeśli da się ocenić, widoczne wady. Nie zmyślaj: czego nie wiadomo, tego nie pisz albo napisz "do sprawdzenia".
+- "price": proponowana cena w zł (liczba całkowita) na polskim rynku wtórnym. Jeśli znany jest autor, marka lub model, opieraj się na tym, co wiesz o cenach właśnie jego rzeczy (np. prac tego artysty na aukcjach i w antykwariatach), a nie na cenie podobnie wyglądającego przedmiotu bez nazwiska.
+- "priceWhy": 1–3 zdania, skąd ta cena. Nie masz dostępu do internetu, więc nie udawaj, że coś sprawdziłeś; napisz, że to szacunek z Twojej wiedzy.
+- "search": krótka fraza (2–5 słów, bez cudzysłowów) do wpisania w wyszukiwarkę OLX/Allegro, żeby sprawdzić ceny podobnych ofert. Jeśli sprzedający prosi, żebyś czegoś poszukał, ułóż frazę tak, żeby to znaleźć.
+- "unsure": czego nie da się ustalić i warto dopisać lub sprawdzić (krótko, może być pusty tekst)
+- "photoEdits": lista poprawek zdjęć. Wypełnij TYLKO wtedy, gdy sprzedający prosi o poprawienie, przygotowanie lub przycięcie zdjęć; w przeciwnym razie zwróć []. Element: {"i": numer zdjęcia od 1 do ${np}, "rotate": 0|90|180|270 (obrót w prawo), "crop": [x,y,szerokość,wysokość] jako ułamki 0–1 liczone po obróceniu albo null, "brightness": -50..50, "contrast": -50..50, "saturation": -50..50}. Poprawiaj umiarkowanie, żeby zdjęcie wyglądało naturalnie i uczciwie pokazywało przedmiot (nie ukrywaj wad).
+- "photoNote": jedno zdanie, co zmieniłeś na zdjęciach (pusty tekst, jeśli nic)`;
+  try{
+    const r=await sample.json(prompt,{images:draft.photos.slice(0,np).map(p=>p.blob),modelTier:'default'});
+    if(r.name)$('name').value=r.name;if(CONDS.includes(r.cond))$('cond').value=r.cond;
+    if(r.cat)$('cat').value=r.cat;if(r.details)$('details').value=r.details;if(r.price)$('price').value=Math.round(+r.price)||'';
+    $('why').textContent=r.priceWhy?'Skąd ta cena: '+r.priceWhy:'';
+    renderLook(String(r.search||$('name').value||'').trim());
+    let fixed=[];
+    if(Array.isArray(r.photoEdits))for(const ed of r.photoEdits){const p=draft.photos[(+ed?.i||0)-1];if(!p||(+ed.i)>np)continue;try{await applyEdit(p,ed);fixed.push(+ed.i)}catch(e){}}
+    if(fixed.length)renderPhotos();
+    draft.analyzed=true;
+    aiMsg('aiBox','<b>Claude wypełnił pola'+(hint?' ze zdjęć i Twoich uwag':' ze zdjęć')+'.</b> Sprawdź i popraw, co trzeba.'+(r.unsure?'<div class="why">Do sprawdzenia: '+esc(r.unsure)+'</div>':'')
+      +(fixed.length?'<div class="why">Poprawione zdjęcia: '+fixed.sort((a,b)=>a-b).join(', ')+(r.photoNote?'. '+esc(r.photoNote):'')+'</div><div class="row" style="margin-top:8px"><button id="btnUndo">Cofnij poprawki zdjęć</button><button id="btnSee">Zobacz zdjęcia</button></div>':''));
+  }catch(e){aiErr('aiBox',e)}
+  $('btnRe').disabled=false;
+}
+function renderLook(q){
+  if(!q){$('look').innerHTML='';return}
+  const u=encodeURIComponent(q),olx=q.toLowerCase().replace(/\s+/g,'-');
+  const L=[['OLX','https://www.olx.pl/oferty/q-'+encodeURIComponent(olx)+'/'],['Allegro','https://allegro.pl/listing?string='+u],['Allegro Lokalnie','https://allegrolokalnie.pl/oferty/q/'+encodeURIComponent(olx)],['Vinted','https://www.vinted.pl/catalog?search_text='+u],['Google','https://www.google.com/search?q='+u]];
+  $('look').innerHTML='<label>Sprawdź ceny podobnych ofert: „'+esc(q)+'”</label><div class="links">'+L.map(([n,h])=>`<a class="btn" href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')+'</div>';
+}
+$('aiBox').addEventListener('click',e=>{
+  if(e.target.id==='btnUndo'){undoEdits();e.target.closest('.row').innerHTML='<span class="mute">Przywrócono oryginalne zdjęcia.</span>'}
+  if(e.target.id==='btnSee')step(1)});
+$('hint').oninput=()=>{if(draft)draft.analyzed=false};
+$('btnRe').onclick=()=>{const h2=$('hint2').value.trim();if(h2){$('hint').value=($('hint').value.trim()+'\n'+h2).trim();$('hint2').value=''}draft.analyzed=false;analyze()};
+function aiErr(box,e){
+  const m=e?.code==='not_granted'?'Nie ma zgody na użycie Claude w tej stronie.':e?.code==='rate_limited'?'Za dużo zapytań naraz. Odczekaj chwilę i spróbuj ponownie.':'Nie udało się ('+esc(e?.message||e)+'). Spróbuj ponownie albo wpisz ręcznie.';
+  aiMsg(box,m,1);
+}
+
+/* ---------- platformy ---------- */
+function renderPick(){
+  $('pick').innerHTML=Object.keys(P).map(k=>`<button class="${draft.pl[k]?'on':''}" data-p="${k}"><span class="pl ${k} ${draft.pl[k]?'done':''}" style="width:26px;height:26px;font-size:12px;margin-right:6px;vertical-align:middle">${k}</span>${P[k]}</button>`).join('');
+}
+$('pick').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;draft.pl[b.dataset.p]=!draft.pl[b.dataset.p];renderPick()};
+
+/* ---------- Claude: ogłoszenia ---------- */
+const fields=()=>({name:$('name').value.trim()||'Przedmiot',cond:$('cond').value,cat:$('cat').value.trim(),details:$('details').value.trim(),price:$('price').value,pickup:$('pickup').value.trim(),uwagi:$('hint').value.trim()});
+const adKey=()=>JSON.stringify(fields());
+const fallbackAd=f=>({t:f.name,d:`${f.name}. Stan: ${f.cond.toLowerCase()}.${f.details?'\n\n'+f.details:''}${f.pickup?'\n\n'+f.pickup+'.':''}`});
+async function writeAd(){
+  const f=fields();draft.adKey=adKey();draft.ad=fallbackAd(f);
+  if(!sample){aiMsg('genBox','Claude jest niedostępny w tym widoku, więc to prosty szablon.',1);renderAd();return}
+  aiMsg('genBox','<span class="spin"></span>Claude pisze ogłoszenie…');
+  $('outTitle').value='';$('outDesc').value='';$('btnGen').disabled=true;$('next').disabled=true;
+  const prompt=`Napisz jedno ogłoszenie sprzedaży używanego przedmiotu po polsku. To samo ogłoszenie zostanie wklejone na Facebook Marketplace, OLX, Vinted, Allegro Lokalnie i eBay, więc ma pasować wszędzie.
+Dane przedmiotu (od sprzedającego, traktuj jako prawdziwe; w polu "uwagi" mogą być też polecenia dotyczące zdjęć lub wyceny, je pomiń, a do ogłoszenia weź tylko fakty o przedmiocie):
+${JSON.stringify(f,null,1)}
+${canImg&&draft.photos.length?'Dołączam zdjęcia; możesz dopisać to, co na nich wyraźnie widać.':''}
+Zasady:
+- Pisz naturalnie, jak zwykła osoba, rzeczowo, bez przesady i bez wykrzykników. Nie zmyślaj parametrów ani gwarancji.
+- Tytuł krótki i konkretny (do ok. 50 znaków): rodzaj, marka, model, najważniejsza cecha.
+- Opis: 3–8 krótkich zdań lub punktów: co to jest, stan i ewentualne wady, najważniejsze cechy, na końcu odbiór/wysyłka.
+- Nie podawaj ceny w opisie (każdy serwis ma na nią osobne pole) i nie nazywaj żadnego serwisu.
+Zwróć WYŁĄCZNIE JSON: {"t":"tytuł","d":"opis"}`;
+  try{
+    const r=await sample.json(prompt,{images:canImg?draft.photos.slice(0,4).map(p=>p.blob):undefined,modelTier:'default'});
+    if(r?.t||r?.d)draft.ad={t:String(r.t||''),d:String(r.d||'')};
+    aiMsg('genBox','<b>Gotowe.</b> Przejrzyj i popraw, jeśli trzeba. Poprawki zapisują się same.');
+  }catch(e){aiErr('genBox',e)}
+  $('btnGen').disabled=false;$('next').disabled=false;renderAd();
+}
+$('btnGen').onclick=writeAd;
+function renderAd(){$('outTitle').value=draft.ad?.t||'';$('outDesc').value=draft.ad?.d||'';$('cp').textContent='';cnt()}
+const cnt=()=>$('tCnt').textContent=$('outTitle').value.length+' znaków';
+$('outTitle').oninput=()=>{if(draft.ad)draft.ad.t=$('outTitle').value;cnt()};
+$('outDesc').oninput=()=>{if(draft.ad)draft.ad.d=$('outDesc').value};
+const goRow=(k,btn)=>`<div class="go"><span class="pl ${k} done">${k}</span><b>${P[k]}</b><a class="btn" href="${URLS[k]}" target="_blank" rel="noopener">Otwórz</a>${btn}</div>`;
+function renderGo(){
+  const ks=Object.keys(P).filter(k=>draft.pl[k]);
+  $('go').innerHTML=ks.length?ks.map(k=>goRow(k,`<button class="${draft.posted[k]?'on':''}" data-done="${k}">${draft.posted[k]?'Wystawione ✓':'Jeszcze nie'}</button>`)).join(''):'<p class="mute">Nie wybrano żadnej platformy (krok 3).</p>';
+}
+$('go').onclick=e=>{const b=e.target.closest('[data-done]');if(!b)return;draft.posted[b.dataset.done]=!draft.posted[b.dataset.done];renderGo()};
+
+async function saveDraft(){
+  const f=fields(),pl={};Object.keys(P).forEach(k=>pl[k]=draft.posted[k]&&draft.pl[k]?'done':'');
+  $('next').disabled=true;
+  const it={id:newId(),name:f.name,price:+f.price||0,cond:f.cond,cat:f.cat,details:f.details,pickup:f.pickup,note:f.uwagi,pl,sold:false,ad:draft.ad||fallbackAd(f),created:Date.now(),
+    thumb:draft.photos[0]?await thumbOf(draft.photos[0].blob):''};
+  if(assets&&draft.photos.length){
+    aiMsg('genBox','<span class="spin"></span>Zapisuję zdjęcia w kolejności…');
+    try{const ids=[];for(const p of draft.photos)ids.push((await assets.upload(p.blob)).id);it.photos=ids}
+    catch(e){aiMsg('genBox','Zdjęć nie udało się zapisać ('+esc(e?.message||e)+'), zapisuję sam opis.',1)}}
+  try{await put(it);lview='act';show('list')}catch(e){aiMsg('genBox','Nie udało się zapisać ('+esc(e?.message||e)+').',1)}
+  $('next').disabled=false;
+}
+
+/* ---------- podgląd zapisanego ---------- */
+function openItem(id){
+  const it=items.find(x=>x.id===id);if(!it)return;viewId=id;delArm=false;$('vDel').textContent='Usuń przedmiot';
+  $('vName').textContent=it.name;
+  $('vPh').innerHTML=it.photos?.length?it.photos.map((id,i)=>`<div class="ph${i?'':' cover'}"><img src="/_blob/${esc(encodeURIComponent(id))}" alt="Zdjęcie ${i+1}" loading="lazy"><span>${i?i+1:'okładka'}</span></div>`).join(''):it.thumb?`<div class="ph"><img src="${esc(it.thumb)}" alt=""></div>`:'';
+  $('vDl').classList.toggle('hidden',!downloads||!it.photos?.length);$('vDl').querySelector('.dlmsg').textContent='';
+  $('vMeta').textContent=[it.price?it.price+' zł':'',it.cond,it.cat].filter(Boolean).join(' · ');
+  renderView();show('view');
+}
+const adOf=it=>it.ad||Object.values(it.ads||{})[0]||null;
+function renderView(){
+  const it=items.find(x=>x.id===viewId);if(!it)return;const a=adOf(it);
+  $('vTitle').value=a?.t||'';$('vDesc').value=a?a.d:'Brak zapisanego ogłoszenia.';$('vCp').textContent='';
+  $('vGo').innerHTML=Object.keys(P).map(k=>goRow(k,it.pl?.[k]==='done'?'<span class="mute">wystawione</span>':'')).join('');
+}
+$('vSave').onclick=()=>{const it=structuredClone(items.find(x=>x.id===viewId));if(!it)return;
+  it.ad={t:$('vTitle').value,d:$('vDesc').value};put(it).then(()=>$('vCp').textContent='Zapisane ✓',e=>$('vCp').textContent='Błąd zapisu')};
+$('vBack').onclick=()=>show('list');
+$('vDel').onclick=()=>{if(!delArm){delArm=true;$('vDel').textContent='Na pewno usunąć?';return}
+  remove(viewId).then(()=>show('list'),e=>flash(e))};
+
+/* ---------- kopiowanie ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;const el=$(b.dataset.copy),out=b.dataset.copy[0]==='v'?'vCp':'cp';
+  try{await navigator.clipboard.writeText(el.value);$(out).textContent='Skopiowane ✓'}
+  catch(err){el.focus();el.select();$(out).textContent='Zaznaczone — skopiuj ręcznie'}
+});
+
+/* ---------- start ---------- */
+loadLocal();
+(async()=>{
+  sample=await claude.use('sample').catch(()=>null);
+  if(sample){try{canImg=!!(await sample.limits())?.images}catch(e){canImg=false}}
+})();
+(async()=>{assets=await claude.use('assets').catch(()=>null)})();
+(async()=>{downloads=await claude.use('downloads').catch(()=>null)})();
+(async()=>{
+  db=await claude.use('db').catch(()=>null);
+  if(!db){useLocal=true;$('store').textContent='próba · dane tylko na tym urządzeniu';return}
+  col=db.collection('items');let first=true;
+  const t=setTimeout(()=>{if(first)$('store').textContent='próba · nie mogę połączyć się z bazą'},10000);
+  col.orderBy('created','desc').onSnapshot(s=>{
+    items=s.docs.map(d=>({id:d.id,...structuredClone(d.data())}));
+    if(!s.metadata.fromCache){first=false;clearTimeout(t);$('store').textContent='próba · zapis na koncie'}
+    if(!$('list').classList.contains('hidden'))renderList();
+    if(!$('view').classList.contains('hidden')&&viewId&&document.activeElement.tagName!=='TEXTAREA'&&document.activeElement.tagName!=='INPUT')renderView();
+  },err=>{clearTimeout(t);$('store').textContent='próba · baza niedostępna, zapis lokalny';useLocal=true;loadLocal()});
+})();
+}
+</script>
+</body>
+</html>
