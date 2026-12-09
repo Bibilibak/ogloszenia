@@ -84,6 +84,12 @@ textarea{min-height:120px;resize:vertical}
 .links{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .links a{min-height:36px;padding:6px 12px;font-size:14px}
 .cnt{font-size:13px;color:var(--mute);text-align:right}
+.ph.sel{box-shadow:0 0 0 3px var(--warn)}
+.tools{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.tools .row button{flex:1 1 auto}
+details.alt{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
+.src a{display:block;font-size:13px;overflow-wrap:anywhere;color:var(--acc)}
 .hidden{display:none!important}
 </style>
 </head>
@@ -112,6 +118,17 @@ textarea{min-height:120px;resize:vertical}
       <label class="drop" for="file"><b>Dodaj zdjęcia</b>Zrób zdjęcie aparatem albo wybierz z galerii. Możesz dodać kilka.</label>
       <input type="file" id="file" accept="image/*" multiple class="hidden">
       <div class="photos" id="photos"></div>
+      <div class="tools hidden" id="phTools">
+        <b id="phSel"></b> <span class="mute">(dotknij zdjęcia, żeby wybrać inne)</span>
+        <div class="row" style="margin-top:8px">
+          <button class="pri" id="btnWhite">Okładka na białym tle</button>
+          <button data-ed="rot">↻ Obróć</button>
+          <button data-ed="up">☀ Jaśniej</button>
+          <button data-ed="down">◐ Ciemniej</button>
+          <button data-ed="undo">Cofnij zmiany</button>
+        </div>
+        <div class="why" id="phMsg"></div>
+      </div>
       <p class="mute">Pierwsze zdjęcie jest okładką. Strzałkami ◀ ▶ ustawiasz kolejność. Ta kolejność zostaje zapisana i w tej kolejności zdjęcia trafią do czatu i na telefon.</p>
       <label for="hint">Coś jeszcze dla AI? (nieobowiązkowe)</label>
       <textarea id="hint" style="min-height:96px" placeholder="np. Autor obrazu: Ryszard Ptaszyński, olej na płótnie. Uwzględnij autora w wycenie. Rozjaśnij zdjęcia i przytnij ramę."></textarea>
@@ -121,7 +138,14 @@ textarea{min-height:120px;resize:vertical}
     <div id="s2" class="card hidden">
       <h2>2. Co to jest i ile kosztuje</h2>
       <div class="ask">
-        <b>Zapytaj AI w swoim czacie</b> <span class="mute">(ChatGPT, Gemini, Claude — także darmowe konto)</span>
+        <div id="kodBox" class="hidden">
+          <label for="kod" style="margin-top:0">Kod dostępu do AI (dostajesz go razem z linkiem do aplikacji)</label>
+          <div class="row"><input id="kod" autocomplete="off" style="flex:1"><button id="btnKod">Zapisz kod</button></div>
+        </div>
+        <div class="row"><button class="pri" id="btnAI" style="flex:1">Zapytaj AI: co to jest i ile kosztuje</button></div>
+        <div class="why" id="aiStat"></div>
+        <p class="mute" style="margin:6px 0 0">AI patrzy na zdjęcia i Twoje uwagi z kroku 1, a ceny sprawdza w internecie, jeśli się da. Chcesz coś zmienić? Dopisz w uwagach i zapytaj jeszcze raz. <a href="#" id="kodChange">Zmień kod</a></p>
+        <details class="alt"><summary>AI nie działa? Użyj swojego czatu (ChatGPT, Gemini, Claude)</summary>
         <ol>
           <li>Wyślij zdjęcia i polecenie do czatu. Polecenie kopiuje się też do schowka: jeśli czat dostanie same zdjęcia, wklej je w okno wiadomości.
             <div class="row" style="margin-top:6px"><button class="pri" id="btnShare">Wyślij do czatu</button><button id="btnCopyP">Kopiuj samo polecenie</button></div>
@@ -131,8 +155,10 @@ textarea{min-height:120px;resize:vertical}
             <textarea id="answer" style="min-height:90px;margin-top:6px" placeholder="Wklej odpowiedź czatu"></textarea>
             <div class="row" style="margin-top:6px"><button class="pri" id="btnFill">Uzupełnij pola</button></div></li>
         </ol>
-        <p class="mute" style="margin:0">Chcesz coś zmienić? Napisz to czatowi w tej samej rozmowie i wklej nową odpowiedź. Bez AI też się da: wpisz pola niżej ręcznie.</p>
+        <p class="mute" style="margin:0">Chcesz coś zmienić? Napisz to czatowi w tej samej rozmowie i wklej nową odpowiedź.</p>
+        </details>
       </div>
+      <p class="mute">Bez AI też się da: wpisz pola niżej ręcznie.</p>
       <div id="aiBox" class="ai hidden"></div>
       <label for="name">Nazwa</label>
       <input id="name" placeholder="np. Torba lodówka 20 l">
@@ -274,15 +300,62 @@ $('file').onchange=async e=>{
   for(const f of fs){try{draft.photos.push(await shrink(f,1600,.88))}catch(err){}}
   renderPhotos();
 };
+let sel=0;
 function renderPhotos(){
-  const n=draft.photos.length;
-  $('photos').innerHTML=draft.photos.map((p,i)=>`<div class="ph${i?'':' cover'}"><img src="${p.url}" alt="Zdjęcie ${i+1}"><span>${i?i+1:'okładka'}</span>${p.orig?'<span class="fx">poprawione</span>':''}<button data-rm="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button>${i?`<button class="mv l" data-mv="${i}" data-d="-1" aria-label="Przesuń zdjęcie ${i+1} wcześniej">◀</button>`:''}${i<n-1?`<button class="mv" data-mv="${i}" data-d="1" aria-label="Przesuń zdjęcie ${i+1} dalej">▶</button>`:''}</div>`).join('');
+  const n=draft.photos.length;if(sel>=n)sel=Math.max(0,n-1);
+  $('phTools').classList.toggle('hidden',!n);
+  if(n){$('phSel').textContent=sel?'Zdjęcie '+(sel+1):'Okładka (zdjęcie 1)';$('btnWhite').disabled=busyWhite}
+  $('photos').innerHTML=draft.photos.map((p,i)=>`<div class="ph${i?'':' cover'}${i===sel&&n>1?' sel':''}"><img src="${p.url}" alt="Zdjęcie ${i+1}" data-sel="${i}"><span>${i?i+1:'okładka'}</span>${p.orig?'<span class="fx">poprawione</span>':''}<button data-rm="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button>${i?`<button class="mv l" data-mv="${i}" data-d="-1" aria-label="Przesuń zdjęcie ${i+1} wcześniej">◀</button>`:''}${i<n-1?`<button class="mv" data-mv="${i}" data-d="1" aria-label="Przesuń zdjęcie ${i+1} dalej">▶</button>`:''}</div>`).join('');
   navBar();
 }
 $('photos').onclick=e=>{
   const m=e.target.closest('[data-mv]');
-  if(m){const i=+m.dataset.mv,j=i+(+m.dataset.d),a=draft.photos;[a[i],a[j]]=[a[j],a[i]];renderPhotos();return}
-  const b=e.target.closest('[data-rm]');if(!b)return;draft.photos.splice(+b.dataset.rm,1);renderPhotos()};
+  if(m){const i=+m.dataset.mv,j=i+(+m.dataset.d),a=draft.photos;[a[i],a[j]]=[a[j],a[i]];if(sel===i)sel=j;else if(sel===j)sel=i;renderPhotos();return}
+  const s2=e.target.closest('[data-sel]');if(s2){sel=+s2.dataset.sel;$('phMsg').textContent='';renderPhotos();return}
+  const b=e.target.closest('[data-rm]');if(!b)return;const r=+b.dataset.rm;draft.photos.splice(r,1);if(sel>r)sel--;renderPhotos()};
+
+/* ręczne poprawki wybranego zdjęcia (zawsze liczone od oryginału, więc „Cofnij” wraca do początku) */
+$('phTools').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-ed]');if(!b)return;const p=draft.photos[sel];if(!p)return;
+  if(b.dataset.ed==='undo'){if(p.orig){URL.revokeObjectURL(p.url);p.blob=p.orig.blob;p.url=p.orig.url;delete p.orig;delete p.ed}$('phMsg').textContent='Przywrócone oryginalne zdjęcie.';renderPhotos();return}
+  const ed={rotate:0,crop:null,brightness:0,contrast:0,saturation:0,...(p.ed||{})};
+  if(b.dataset.ed==='rot')ed.rotate=(ed.rotate+90)%360;
+  if(b.dataset.ed==='up')ed.brightness=Math.min(50,ed.brightness+10);
+  if(b.dataset.ed==='down')ed.brightness=Math.max(-50,ed.brightness-10);
+  try{await applyEdit(p,ed);$('phMsg').textContent=''}catch(err){$('phMsg').textContent='Nie udało się: '+(err?.message||err)}
+  renderPhotos();
+});
+
+/* okładka na białym tle: wycinanie tła w telefonie (biblioteka @imgly/background-removal, licencja AGPL) */
+let busyWhite=false,bgLib=null;
+const BG_LIB='https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
+async function whiteCover(src){
+  bgLib??=await import(BG_LIB);
+  const small=await shrink(src,1024,.92);URL.revokeObjectURL(small.url); // mniejsze zdjęcie = mniej pamięci, telefony (zwłaszcza iPhone) tego potrzebują
+  const cut=await bgLib.removeBackground(small.blob,{model:'isnet_quint8',output:{format:'image/png'},progress:(k,cur,tot)=>{
+    if(tot&&String(k).startsWith('fetch'))$('phMsg').textContent=`Pobieram narzędzie (tylko za pierwszym razem): ${Math.round(cur/tot*100)}%`}});
+  $('phMsg').textContent='Wycinam tło…';
+  const im=await loadImg(cut),c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+  const x=c.getContext('2d');x.drawImage(im,0,0);const a=x.getImageData(0,0,c.width,c.height).data;
+  let x0=c.width,y0=c.height,x1=-1,y1=-1;
+  for(let y=0;y<c.height;y+=2)for(let X=0;X<c.width;X+=2)if(a[(y*c.width+X)*4+3]>40){if(X<x0)x0=X;if(X>x1)x1=X;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)throw new Error('Nie znalazłem przedmiotu na zdjęciu');
+  const w=x1-x0+1,h=y1-y0+1,S=Math.min(1600,Math.max(800,Math.round(Math.max(w,h)/.84))),k=S*.84/Math.max(w,h);
+  const o=document.createElement('canvas');o.width=o.height=S;const ox=o.getContext('2d');
+  ox.fillStyle='#fff';ox.fillRect(0,0,S,S);ox.imageSmoothingQuality='high';
+  ox.drawImage(c,x0,y0,w,h,(S-w*k)/2,(S-h*k)/2,w*k,h*k);
+  return toBlob(o,.92);
+}
+$('btnWhite').onclick=async()=>{
+  const p=draft.photos[sel];if(!p||busyWhite)return;busyWhite=true;renderPhotos();
+  $('phMsg').textContent='Przygotowuję… pierwszy raz może potrwać do minuty.';
+  try{
+    const blob=await whiteCover(p.blob);
+    draft.photos.unshift({blob,url:URL.createObjectURL(blob),white:true});sel=0;
+    $('phMsg').textContent='Gotowe: nowa okładka na białym tle jest pierwsza, oryginał został dalej. Nie podoba się? Usuń ją krzyżykiem.';
+  }catch(err){$('phMsg').textContent='Nie udało się zrobić białego tła ('+(err?.message||err)+'). Spróbuj na innym zdjęciu, gdzie przedmiot jest wyraźny i w całości.'}
+  busyWhite=false;renderPhotos();
+};
 
 /* poprawki zdjęć z odpowiedzi AI: obrót, kadr, jasność, kontrast, nasycenie */
 const clampN=(v,a,b)=>Math.max(a,Math.min(b,+v||0));
@@ -302,9 +375,9 @@ async function applyEdit(p,ed){
     x2.putImageData(d,0,0)}
   const blob=await toBlob(c2,.88);
   if(!p.orig)p.orig={blob:p.blob,url:p.url};else if(p.url!==p.orig.url)URL.revokeObjectURL(p.url);
-  p.blob=blob;p.url=URL.createObjectURL(blob);
+  p.blob=blob;p.url=URL.createObjectURL(blob);p.ed=ed;
 }
-function undoEdits(){draft.photos.forEach(p=>{if(p.orig){URL.revokeObjectURL(p.url);p.blob=p.orig.blob;p.url=p.orig.url;delete p.orig}});renderPhotos()}
+function undoEdits(){draft.photos.forEach(p=>{if(p.orig){URL.revokeObjectURL(p.url);p.blob=p.orig.blob;p.url=p.orig.url;delete p.orig;delete p.ed}});renderPhotos()}
 
 /* zdjęcia jako pliki z numerami: udostępnianie (telefon) albo pobieranie */
 const slugName=s=>(s||'przedmiot').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'przedmiot';
@@ -329,11 +402,13 @@ $('btnNew').onclick=()=>{
   draft={photos:[],pl:Object.fromEntries(Object.keys(P).map(k=>[k,true])),posted:{},ad:null,aiAd:false};
   ['name','cat','details','price','hint','answer'].forEach(i=>$(i).value='');$('cond').value='Używany, dobry stan';
   ['why','shareMsg'].forEach(i=>$(i).textContent='');$('look').innerHTML='';
-  $('aiBox').className='ai hidden';renderPhotos();show('new');step(1);
+  $('aiBox').className='ai hidden';$('aiStat').textContent='';$('phMsg').textContent='';document.querySelector('details.alt').open=false;sel=0;
+  renderPhotos();show('new');step(1);
 };
 function step(s){
   cur=s;for(let i=1;i<=4;i++)$('s'+i).classList.toggle('hidden',i!==s);$('s4go').classList.toggle('hidden',s!==4);
   $('steps').innerHTML=['Zdjęcia','Opis i cena','Platformy','Ogłoszenie'].map((t,i)=>`<div class="${i+1===s?'cur':''}">${i+1}. ${t}</div>`).join('');
+  if(s===2)kodUI();
   if(s===3)renderPick();
   if(s===4){Object.keys(P).forEach(k=>{if(!(k in draft.posted))draft.posted[k]=true});
     if(!draft.ad)draft.ad=templateAd(fields());
@@ -392,13 +467,17 @@ $('btnShare').onclick=()=>{
     e=>$('shareMsg').textContent=e?.name==='AbortError'?'Anulowane.':'Nie udało się wysłać ('+(e?.message||e)+'). Polecenie jest w schowku.');
 };
 function parseAnswer(txt){
-  const t=String(txt).replace(/```(?:json)?/gi,'').replace(/[„”“]/g,'"'),i=t.indexOf('{'),j=t.lastIndexOf('}');
+  const t=String(txt).replace(/```(?:json)?/gi,''),i=t.indexOf('{'),j=t.lastIndexOf('}');
   if(i<0||j<=i)throw new Error('W odpowiedzi nie ma bloku JSON');
-  return JSON.parse(t.slice(i,j+1));
+  const raw=t.slice(i,j+1);
+  try{return JSON.parse(raw)}catch(e){return JSON.parse(raw.replace(/[„”“]/g,'"'))} // czasem czat zamienia cudzysłowy JSON-a na polskie
 }
 function aiMsg(html,err){$('aiBox').className='ai'+(err?' err':'');$('aiBox').innerHTML=html}
 $('btnFill').onclick=async()=>{
   let r;try{r=parseAnswer($('answer').value)}catch(e){aiMsg('Nie umiem odczytać tej odpowiedzi. Skopiuj całą odpowiedź czatu (najlepiej przyciskiem kopiowania pod nią) albo napisz czatowi: „Odpowiedz tylko blokiem JSON”.',1);return}
+  await fillFrom(r,'z odpowiedzi czatu','');
+};
+async function fillFrom(r,skad,extra){
   if(r.name)$('name').value=r.name;if(CONDS.includes(r.cond))$('cond').value=r.cond;
   if(r.cat)$('cat').value=r.cat;if(r.details)$('details').value=r.details;if(+r.price)$('price').value=Math.round(+r.price);
   $('why').textContent=r.priceWhy?'Skąd ta cena: '+r.priceWhy:'';
@@ -410,8 +489,59 @@ $('btnFill').onclick=async()=>{
     if(!(+ed.rotate)&&!Array.isArray(ed.crop)&&!(+ed.brightness)&&!(+ed.contrast)&&!(+ed.saturation))continue;
     try{await applyEdit(p,ed);fixed.push(+ed.i)}catch(e){}}
   if(fixed.length)renderPhotos();
-  aiMsg('<b>Pola uzupełnione z odpowiedzi czatu.</b> Sprawdź i popraw, co trzeba.'+(r.unsure?'<div class="why">Do sprawdzenia: '+esc(r.unsure)+'</div>':'')
+  aiMsg('<b>Pola uzupełnione '+skad+'.</b> Sprawdź i popraw, co trzeba.'+extra+(r.unsure?'<div class="why">Do sprawdzenia: '+esc(r.unsure)+'</div>':'')
     +(fixed.length?'<div class="why">Poprawione zdjęcia: '+fixed.sort((a,b)=>a-b).join(', ')+(r.photoNote?'. '+esc(r.photoNote):'')+'</div><div class="row" style="margin-top:8px"><button id="btnUndo">Cofnij poprawki zdjęć</button><button id="btnSee">Zobacz zdjęcia</button></div>':''));
+}
+
+/* ---------- AI wbudowane: serwer pośredniczący z kluczem Gemini ---------- */
+const SERWER='https://ogloszenia.ibibilibak.workers.dev';
+const PROBY=[ // po kolei, aż któraś się uda (darmowy Gemini bywa przeciążony)
+  {model:'gemini-3.8-flash',szukaj:true,czas:70,opis:'Oglądam zdjęcia i sprawdzam ceny w internecie…'},
+  {model:'gemini-3.8-flash',szukaj:false,czas:60,opis:'Wyszukiwanie nie odpowiada, wyceniam bez niego…'},
+  {model:'gemini-3.5-flash-lite',szukaj:false,czas:45,opis:'Główny model jest zajęty, próbuję lżejszego…'}];
+const getKod=()=>localStorage.getItem('ogloszenia-kod')||'';
+function kodUI(){$('kodBox').classList.toggle('hidden',!!getKod());$('kodChange').classList.toggle('hidden',!getKod())}
+$('btnKod').onclick=()=>{const k=$('kod').value.trim();if(!k)return;localStorage.setItem('ogloszenia-kod',k);$('aiStat').textContent='Kod zapisany na tym telefonie.';kodUI()};
+$('kodChange').onclick=e=>{e.preventDefault();localStorage.removeItem('ogloszenia-kod');$('kod').value='';kodUI();$('kod').focus()};
+const b64=blob=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=()=>no(f.error);f.readAsDataURL(blob)});
+async function zapytaj(pr,parts){
+  const body={contents:[{parts}],generationConfig:{temperature:.4}};
+  if(pr.szukaj)body.tools=[{google_search:{}}];
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),pr.czas*1000);
+  try{
+    const r=await fetch(SERWER+'/gemini',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','X-Kod':encodeURIComponent(getKod())},body:JSON.stringify({model:pr.model,body})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401){const e=new Error('Zły kod dostępu. Popraw go i spróbuj jeszcze raz.');e.stop=true;throw e}
+    if(!r.ok)throw new Error(j.error?.message||j.error||'błąd '+r.status);
+    const c=j.candidates?.[0],txt=(c?.content?.parts||[]).map(x=>x.text||'').join('');
+    if(!txt)throw new Error('pusta odpowiedź');
+    return{r:parseAnswer(txt),src:(c.groundingMetadata?.groundingChunks||[]).map(g=>g.web).filter(Boolean)};
+  }catch(e){if(e.name==='AbortError')throw new Error('za długo czekam');throw e}
+  finally{clearTimeout(t)}
+}
+$('btnAI').onclick=async()=>{
+  if(!getKod()){kodUI();$('aiStat').textContent='Najpierw wpisz kod dostępu.';$('kod').focus();return}
+  const btn=$('btnAI');btn.disabled=true;$('aiBox').className='ai hidden';
+  try{
+    $('aiStat').textContent='Przygotowuję zdjęcia…';
+    const parts=[];
+    for(const p of draft.photos){const sm=await shrink(p.blob,1024,.8);URL.revokeObjectURL(sm.url);parts.push({inline_data:{mime_type:'image/jpeg',data:await b64(sm.blob)}})}
+    parts.push({text:buildPrompt()});
+    let wynik=null,blad=null;
+    for(const pr of PROBY){
+      $('aiStat').textContent=pr.opis;
+      try{wynik=await zapytaj(pr,parts);break}catch(e){blad=e;if(e.stop)break}
+    }
+    if(!wynik)throw blad;
+    $('aiStat').textContent='';
+    const src=wynik.src.slice(0,5),extra=src.length?'<div class="why">Źródła cen:</div><div class="src">'+src.map(w=>`<a href="${esc(w.uri)}" target="_blank" rel="noopener">${esc(w.title||w.uri)}</a>`).join('')+'</div>':'';
+    await fillFrom(wynik.r,'przez AI',extra);
+  }catch(e){
+    $('aiStat').textContent='';
+    aiMsg('Nie udało się zapytać AI ('+esc(e?.message||e)+'). '+(e?.stop?'':'Darmowe AI bywa przeciążone: spróbuj za chwilę albo użyj swojego czatu (rozwiń niżej).'),1);
+    if(e?.stop){localStorage.removeItem('ogloszenia-kod');kodUI()}
+  }
+  btn.disabled=false;
 };
 function renderLook(q){
   if(!q){$('look').innerHTML='';return}
