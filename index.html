@@ -51,10 +51,17 @@ h3{font-size:16px;margin:14px 0 4px}
 .pl.done{border:2px solid transparent;color:#fff}
 .pl.done.F{background:var(--F)}.pl.done.O{background:var(--Oi)}.pl.done.V{background:var(--V)}.pl.done.A{background:var(--A)}.pl.done.E{background:var(--E)}
 .pl.gone{border:2px solid var(--line);color:var(--mute);text-decoration:line-through}
-.go{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.go:last-child{border-bottom:0}
-.go b{flex:1;min-width:120px}
-.go .pl{width:32px;height:32px;font-size:13px}
+.pc{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.pch{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:10px 12px}
+.pch b{flex:1}
+.pch .pl{width:32px;height:32px;font-size:13px}
+.pcb{padding:2px 12px 12px;border-top:1px solid var(--line)}
+.fr{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+.fr>div{flex:1}
+.fr small{display:block;color:var(--mute);font-size:13px}
+.fv{white-space:pre-wrap;overflow-wrap:anywhere;max-height:9.5em;overflow:auto}
+.fr button{min-width:96px}
+.warn{color:var(--warn);font-size:13px}
 a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;background:var(--card)}
 .badge{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--line);margin-left:auto}
 .badge.ok{background:var(--acc2);color:var(--acc)}
@@ -66,7 +73,10 @@ textarea{min-height:120px;resize:vertical}
 .drop b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px}
 .ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
-.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+.ph.lift{opacity:.3}
+.ph.over{outline:3px dashed var(--acc);outline-offset:-3px}
+.ghost{position:fixed;z-index:50;width:100px;height:100px;border-radius:12px;object-fit:cover;pointer-events:none;box-shadow:0 10px 28px rgba(0,0,0,.4);transform:translate(-50%,-50%) scale(1.08)}
 .ph span{position:absolute;left:4px;top:4px;font-size:12px;background:rgba(0,0,0,.65);color:#fff;padding:1px 6px;border-radius:6px}
 .ph button{position:absolute;right:4px;top:4px;min-height:0;width:28px;height:28px;padding:0;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:16px;line-height:1}
 .ph .mv{top:auto;bottom:4px;width:34px;height:34px;font-size:15px}
@@ -75,7 +85,7 @@ textarea{min-height:120px;resize:vertical}
 .ph .fx{left:4px;top:auto;bottom:44px;font-size:11px;background:var(--acc);color:var(--onacc)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:14px;font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:14px;font-size:13px}
 .steps div{padding:6px 4px;border-radius:8px;background:var(--line);color:var(--mute);text-align:center}
 .steps div.cur{background:var(--acc);color:var(--onacc)}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:space-between;z-index:5}
@@ -136,7 +146,7 @@ details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:3
         </div>
         <div class="why" id="phMsg"></div>
       </div>
-      <p class="mute">Pierwsze zdjęcie jest okładką. Strzałkami ◀ ▶ ustawiasz kolejność. Ta kolejność zostaje zapisana i w tej kolejności zdjęcia trafią do czatu i na telefon.</p>
+      <p class="mute">Pierwsze zdjęcie jest okładką. Żeby zmienić kolejność, przytrzymaj zdjęcie palcem i przeciągnij je w nowe miejsce (albo użyj strzałek ◀ ▶). W tej kolejności zdjęcia trafią do AI i na telefon.</p>
       <label for="hint">Coś jeszcze dla AI? (nieobowiązkowe)</label>
       <textarea id="hint" style="min-height:96px" placeholder="np. Autor obrazu: Ryszard Ptaszyński, olej na płótnie. Uwzględnij autora w wycenie. Rozjaśnij zdjęcia i przytnij ramę."></textarea>
       <p class="mute" style="margin-top:4px">Napisz to, czego nie widać na zdjęciach (autor, marka, wiek, skąd pochodzi), czego poszukać przy wycenie albo jak poprawić zdjęcia.</p>
@@ -151,7 +161,7 @@ details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:3
         </div>
         <div class="row"><button class="pri" id="btnAI" style="flex:1">Zapytaj AI: co to jest i ile kosztuje</button></div>
         <div class="why" id="aiStat"></div>
-        <p class="mute" style="margin:6px 0 0">AI patrzy na zdjęcia i Twoje uwagi z kroku 1, a ceny sprawdza w internecie, jeśli się da. Chcesz coś zmienić? Dopisz w uwagach i zapytaj jeszcze raz. <a href="#" id="kodChange">Zmień kod</a></p>
+        <p class="mute" style="margin:6px 0 0">AI patrzy na zdjęcia i Twoje uwagi z kroku 1, wypełnia pola i pisze ogłoszenie. Cena to szacunek: sprawdź ją przyciskami „Sprawdź ceny podobnych ofert”. Chcesz coś zmienić? Dopisz w uwagach i zapytaj jeszcze raz. <a href="#" id="kodChange">Zmień kod</a></p>
         <details class="alt"><summary>AI nie działa? Użyj swojego czatu (ChatGPT, Gemini, Claude)</summary>
         <ol>
           <li>Wyślij zdjęcia i polecenie do czatu. Polecenie kopiuje się też do schowka: jeśli czat dostanie same zdjęcia, wklej je w okno wiadomości.
@@ -181,29 +191,20 @@ details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:3
       <div id="look"></div>
       <label for="pickup">Odbiór i wysyłka</label>
       <input id="pickup" value="Odbiór osobisty Podkowa Leśna lub wysyłka">
+      <h3 style="margin-top:22px">Ogłoszenie</h3>
+      <p class="mute" style="margin:0">AI pisze je razem z polami wyżej. Popraw, co chcesz. Ten sam tekst pójdzie na każdy serwis.</p>
+      <label for="outTitle">Tytuł</label>
+      <input id="outTitle"><div class="cnt" id="tCnt"></div>
+      <label for="outDesc">Opis</label>
+      <textarea id="outDesc" style="min-height:200px"></textarea>
+      <div class="row" style="margin-top:6px"><button id="btnTpl">Ułóż z pól (bez AI)</button></div>
     </div>
 
     <div id="s3" class="card hidden">
-      <h2>3. Gdzie wystawić</h2>
-      <div class="row" id="pick"></div>
-    </div>
-
-    <div id="s4" class="card hidden">
-      <h2>4. Gotowe ogłoszenie</h2>
-      <p class="mute" style="margin-top:-4px">Jedno ogłoszenie na wszystkie platformy. Możesz je poprawić, a potem kopiujesz i wklejasz.</p>
-      <div id="genBox" class="ai hidden"></div>
-      <label for="outTitle">Tytuł</label>
-      <input id="outTitle"><div class="cnt" id="tCnt"></div>
-      <div class="row"><button data-copy="outTitle">Kopiuj tytuł</button></div>
-      <label for="outDesc">Opis</label>
-      <textarea id="outDesc" style="min-height:240px"></textarea>
-      <div class="row" style="margin-top:6px"><button data-copy="outDesc">Kopiuj opis</button><button id="btnTpl">Ułóż z pól (bez AI)</button><span id="cp" class="mute"></span></div>
-    </div>
-    <div id="s4go" class="card hidden">
-      <h2>Wystaw po kolei</h2>
-      <p class="mute" style="margin-top:-4px">Otwórz serwis, wklej tytuł i opis, dodaj zdjęcia z galerii i wpisz cenę. Wybrane platformy zapiszą się jako „Wystawione”. Jeśli gdzieś nie wystawisz, dotknij przycisku, żeby to odznaczyć.</p>
-      <div class="row" style="margin-bottom:6px"><button data-dl="draft">Zapisz zdjęcia na telefon (w kolejności)</button><span class="mute dlmsg"></span></div>
-      <div id="go"></div>
+      <h2>3. Wystaw</h2>
+      <p class="mute" style="margin-top:-4px">Dotknij serwisu. Zapisz zdjęcia na telefon, otwórz serwis i przenoś pole po polu: „Kopiuj” tutaj, wklej tam. Pola są w tej kolejności, w jakiej pyta formularz serwisu. Na koniec zaznacz, gdzie ogłoszenie już jest.</p>
+      <div id="cards"></div>
+      <div class="why" id="saveMsg"></div>
     </div>
   </section>
 
@@ -220,7 +221,7 @@ details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:3
       <textarea id="vDesc" style="min-height:240px"></textarea>
       <div class="row" style="margin-top:6px"><button data-copy="vDesc">Kopiuj opis</button><button id="vSave">Zapisz poprawki</button><span id="vCp" class="mute"></span></div>
     </div>
-    <div class="card"><h2>Otwórz serwis</h2><div id="vGo"></div></div>
+    <div class="card"><h2>Wystaw</h2><div id="vCards"></div></div>
     <div class="row"><button id="vBack">← Lista</button><button id="vDel">Usuń przedmiot</button></div>
   </section>
 </main>
@@ -312,14 +313,49 @@ function renderPhotos(){
   const n=draft.photos.length;if(sel>=n)sel=Math.max(0,n-1);
   $('phTools').classList.toggle('hidden',!n);
   if(n){$('phSel').textContent=sel?'Zdjęcie '+(sel+1):'Okładka (zdjęcie 1)';$('btnWhite').disabled=busyWhite}
-  $('photos').innerHTML=draft.photos.map((p,i)=>`<div class="ph${i?'':' cover'}${i===sel&&n>1?' sel':''}"><img src="${p.url}" alt="Zdjęcie ${i+1}" data-sel="${i}"><span>${i?i+1:'okładka'}</span>${p.orig?'<span class="fx">poprawione</span>':''}<button data-rm="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button>${i?`<button class="mv l" data-mv="${i}" data-d="-1" aria-label="Przesuń zdjęcie ${i+1} wcześniej">◀</button>`:''}${i<n-1?`<button class="mv" data-mv="${i}" data-d="1" aria-label="Przesuń zdjęcie ${i+1} dalej">▶</button>`:''}</div>`).join('');
+  $('photos').innerHTML=draft.photos.map((p,i)=>`<div class="ph${i?'':' cover'}${i===sel&&n>1?' sel':''}"><img src="${p.url}" alt="Zdjęcie ${i+1}" data-sel="${i}" draggable="false"><span>${i?i+1:'okładka'}</span>${p.orig?'<span class="fx">poprawione</span>':''}<button data-rm="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button>${i?`<button class="mv l" data-mv="${i}" data-d="-1" aria-label="Przesuń zdjęcie ${i+1} wcześniej">◀</button>`:''}${i<n-1?`<button class="mv" data-mv="${i}" data-d="1" aria-label="Przesuń zdjęcie ${i+1} dalej">▶</button>`:''}</div>`).join('');
   navBar();
 }
 $('photos').onclick=e=>{
+  if(noClick)return;
   const m=e.target.closest('[data-mv]');
   if(m){const i=+m.dataset.mv,j=i+(+m.dataset.d),a=draft.photos;[a[i],a[j]]=[a[j],a[i]];if(sel===i)sel=j;else if(sel===j)sel=i;renderPhotos();return}
   const s2=e.target.closest('[data-sel]');if(s2){sel=+s2.dataset.sel;$('phMsg').textContent='';renderPhotos();return}
   const b=e.target.closest('[data-rm]');if(!b)return;const r=+b.dataset.rm;draft.photos.splice(r,1);if(sel>r)sel--;renderPhotos()};
+
+/* przeciąganie: na telefonie przytrzymaj zdjęcie (~0,35 s) i przesuń; myszką po prostu przeciągnij */
+let drag=null,noClick=false;
+function dragStart(){
+  const d=drag;d.on=true;clearTimeout(d.t);d.ph.classList.add('lift');
+  d.ghost=Object.assign(document.createElement('img'),{src:d.ph.querySelector('img').src,className:'ghost',alt:''});
+  d.ghost.style.left=d.x+'px';d.ghost.style.top=d.y+'px';document.body.append(d.ghost);
+  navigator.vibrate?.(15);
+}
+function dragEnd(ok){
+  const d=drag;drag=null;if(!d)return;clearTimeout(d.t);if(!d.on)return;
+  d.ghost.remove();noClick=true;setTimeout(()=>noClick=false,80);
+  const a=draft.photos;
+  if(ok&&d.to!=null&&d.to!==d.i){const sp=a[sel],[p]=a.splice(d.i,1);a.splice(d.to,0,p);sel=a.indexOf(sp)}
+  renderPhotos();
+}
+$('photos').addEventListener('pointerdown',e=>{
+  const ph=e.target.closest('.ph');if(!ph||e.target.closest('button')||drag||draft.photos.length<2)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  drag={i:[...$('photos').children].indexOf(ph),ph,x:e.clientX,y:e.clientY,id:e.pointerId,mouse:e.pointerType==='mouse',on:false,to:null};
+  if(!drag.mouse)drag.t=setTimeout(dragStart,350);
+});
+document.addEventListener('pointermove',e=>{
+  const d=drag;if(!d||e.pointerId!==d.id)return;
+  if(!d.on){const far=Math.hypot(e.clientX-d.x,e.clientY-d.y)>(d.mouse?6:10);
+    if(far){if(d.mouse){d.x=e.clientX;d.y=e.clientY;dragStart()}else{clearTimeout(d.t);drag=null;return}}else return}
+  d.ghost.style.left=e.clientX+'px';d.ghost.style.top=e.clientY+'px';
+  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('#photos .ph'),kids=[...$('photos').children];
+  kids.forEach(k=>k.classList.toggle('over',k===t&&k!==d.ph));d.to=t?kids.indexOf(t):d.to;
+});
+document.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)dragEnd(true)});
+document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)dragEnd(false)});
+document.addEventListener('touchmove',e=>{if(drag?.on)e.preventDefault()},{passive:false}); // podczas przeciągania strona się nie przewija
+$('photos').addEventListener('contextmenu',e=>{if(e.target.closest('.ph'))e.preventDefault()});
 
 /* ręczne poprawki wybranego zdjęcia (zawsze liczone od oryginału, więc „Cofnij” wraca do początku) */
 $('phTools').addEventListener('click',async e=>{
@@ -406,30 +442,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(!
 
 /* ---------- kroki ---------- */
 $('btnNew').onclick=()=>{
-  draft={photos:[],pl:Object.fromEntries(Object.keys(P).map(k=>[k,true])),posted:{},ad:null,aiAd:false};
-  ['name','cat','details','price','hint','answer'].forEach(i=>$(i).value='');$('cond').value='Używany, dobry stan';
+  draft={photos:[],posted:{},cats:null,brand:'',size:''};
+  ['name','cat','details','price','hint','answer','outTitle','outDesc'].forEach(i=>$(i).value='');$('cond').value='Używany, dobry stan';cnt();
   ['why','shareMsg'].forEach(i=>$(i).textContent='');$('look').innerHTML='';
   $('aiBox').className='ai hidden';$('aiStat').textContent='';$('phMsg').textContent='';document.querySelector('details.alt').open=false;sel=0;
   renderPhotos();show('new');step(1);
 };
 function step(s){
-  cur=s;for(let i=1;i<=4;i++)$('s'+i).classList.toggle('hidden',i!==s);$('s4go').classList.toggle('hidden',s!==4);
-  $('steps').innerHTML=['Zdjęcia','Opis i cena','Platformy','Ogłoszenie'].map((t,i)=>`<div class="${i+1===s?'cur':''}">${i+1}. ${t}</div>`).join('');
+  cur=s;for(let i=1;i<=3;i++)$('s'+i).classList.toggle('hidden',i!==s);
+  $('steps').innerHTML=['Zdjęcia','Opis i cena','Wystaw'].map((t,i)=>`<div class="${i+1===s?'cur':''}">${i+1}. ${t}</div>`).join('');
   if(s===2)kodUI();
-  if(s===3)renderPick();
-  if(s===4){Object.keys(P).forEach(k=>{if(!(k in draft.posted))draft.posted[k]=true});
-    if(!draft.ad)draft.ad=templateAd(fields());
-    $('genBox').className=draft.aiAd?'ai':'ai hidden';$('genBox').textContent=draft.aiAd?'Ogłoszenie napisało AI. Jeśli zmieniałeś nazwę, cenę albo szczegóły, popraw tekst albo ułóż go z pól.':'';
-    renderAd();renderGo();document.querySelector('#s4go .dlmsg').textContent=''}
+  if(s===3){if(!$('outTitle').value.trim()&&!$('outDesc').value.trim())applyTpl();openK=null;$('saveMsg').textContent='';renderCards()}
   navBar();scrollTo(0,0);
 }
 function navBar(){
   $('back').textContent=cur===1?'Anuluj':'Wstecz';
-  $('next').textContent=cur===4?'Zapisz na liście':'Dalej';
+  $('next').textContent=cur===3?'Zapisz na liście':'Dalej';
   $('next').disabled=cur===1&&!draft?.photos.length;
 }
 $('back').onclick=()=>cur===1?show('list'):step(cur-1);
-$('next').onclick=()=>cur<4?step(cur+1):saveDraft();
+$('next').onclick=()=>cur<3?step(cur+1):saveDraft();
 
 /* ---------- AI w czacie użytkownika: polecenie → odpowiedź ---------- */
 function buildPrompt(){
@@ -444,7 +476,7 @@ ${hint}
 Zadanie:
 1. Rozpoznaj przedmiot. Nie zmyślaj: czego nie wiadomo, napisz "do sprawdzenia".
 2. Wyceń go na polskim rynku wtórnym. Jeśli możesz szukać w internecie, sprawdź ceny podobnych ofert (OLX, Allegro, Vinted, aukcje) i napisz, co znalazłeś. Jeśli nie możesz, napisz, że to szacunek. Gdy znany jest autor, marka lub model, wyceniaj właśnie jego rzeczy, a nie podobnie wyglądające bez nazwiska.
-3. Napisz jedno ogłoszenie pasujące do wszystkich tych serwisów: tytuł do ok. 50 znaków (rodzaj, marka/autor, model, najważniejsza cecha); opis 3–8 krótkich zdań lub punktów (co to jest, stan i wady, najważniejsze cechy, na końcu: "${pickup||'odbiór osobisty lub wysyłka'}"). Pisz naturalnie, rzeczowo, bez wykrzykników. Bez ceny w opisie i bez nazw serwisów.
+3. Napisz jedno ogłoszenie pasujące do wszystkich tych serwisów: tytuł od 16 do 60 znaków (rodzaj, marka/autor, model, najważniejsza cecha); opis 3–8 krótkich zdań lub punktów (co to jest, stan i wady, najważniejsze cechy, na końcu: "${pickup||'odbiór osobisty lub wysyłka'}"). Pisz naturalnie, rzeczowo, bez wykrzykników. Bez ceny w opisie i bez nazw serwisów.
 4. Jeśli w uwagach proszę o poprawienie zdjęć, podaj poprawki. Jeśli nie proszę, zostaw pustą listę.
 
 Odpowiedz WYŁĄCZNIE jednym blokiem kodu JSON, bez tekstu przed i po, z polami:
@@ -452,6 +484,9 @@ Odpowiedz WYŁĄCZNIE jednym blokiem kodu JSON, bez tekstu przed i po, z polami:
  "name": "krótka nazwa przedmiotu",
  "cond": "jedno z: ${CONDS.join(' | ')}",
  "cat": "kategoria w stylu OLX, np. Dom i ogród › Turystyka",
+ "cats": {"O": "kategoria na OLX", "A": "kategoria na Allegro Lokalnie", "V": "kategoria na Vinted albo pusto, jeśli Vinted tego nie przyjmuje", "F": "kategoria na Facebook Marketplace", "E": "kategoria na eBay"},
+ "brand": "marka albo pusto",
+ "size": "rozmiar (ubrania, buty) albo pusto",
  "details": "2–5 krótkich zdań: marka lub autor, model, materiał, wymiary, wady",
  "price": 0,
  "priceWhy": "1–3 zdania, skąd ta cena",
@@ -489,7 +524,9 @@ async function fillFrom(r,skad,extra){
   if(r.cat)$('cat').value=r.cat;if(r.details)$('details').value=r.details;if(+r.price)$('price').value=Math.round(+r.price);
   $('why').textContent=r.priceWhy?'Skąd ta cena: '+r.priceWhy:'';
   renderLook(String(r.search||$('name').value||'').trim());
-  if(r.t||r.d){draft.ad={t:String(r.t||''),d:String(r.d||'')};draft.aiAd=true}
+  if(r.t)$('outTitle').value=String(r.t);if(r.d)$('outDesc').value=String(r.d);cnt();
+  draft.cats=r.cats&&typeof r.cats==='object'?Object.fromEntries(Object.keys(P).map(k=>[k,String(r.cats[k]||'').trim()])):null;
+  draft.brand=String(r.brand||'').trim();draft.size=String(r.size||'').trim();
   const fixed=[];
   if(Array.isArray(r.photoEdits))for(const ed of r.photoEdits){
     const p=draft.photos[(+ed?.i||0)-1];if(!p)continue;
@@ -502,10 +539,12 @@ async function fillFrom(r,skad,extra){
 
 /* ---------- AI wbudowane: serwer pośredniczący z kluczem Gemini ---------- */
 const SERWER='https://ogloszenia.ibibilibak.workers.dev';
-const PROBY=[ // po kolei, aż któraś się uda (darmowy Gemini bywa przeciążony)
-  {model:'gemini-3.8-flash',szukaj:true,czas:70,opis:'Oglądam zdjęcia i sprawdzam ceny w internecie…'},
-  {model:'gemini-3.8-flash',szukaj:false,czas:60,opis:'Wyszukiwanie nie odpowiada, wyceniam bez niego…'},
-  {model:'gemini-3.5-flash-lite',szukaj:false,czas:45,opis:'Główny model jest zajęty, próbuję lżejszego…'}];
+/* Po kolei, aż któraś się uda. Pomiar 18.12.2026: wyszukiwanie Google na darmowym planie zawsze odmawia (429),
+   a nowsze 3.6–3.8-flash są przeciążone (503 albo cisza do limitu). 3-flash-preview: ~7 s ze zdjęciem, lite: 1–2 s. */
+const PROBY=[
+  {model:'gemini-3-flash-preview',szukaj:false,czas:25,opis:'Oglądam zdjęcia i piszę ogłoszenie…'},
+  {model:'gemini-3.5-flash-lite',szukaj:false,czas:25,opis:'Główny model jest zajęty, próbuję lżejszego…'},
+  {model:'gemini-3.1-flash-lite',szukaj:false,czas:25,opis:'Próbuję jeszcze jednego modelu…'}];
 const getKod=()=>localStorage.getItem('ogloszenia-kod')||'';
 function kodUI(){$('kodBox').classList.toggle('hidden',!!getKod());$('kodChange').classList.toggle('hidden',!getKod())}
 $('btnKod').onclick=()=>{const k=$('kod').value.trim();if(!k)return;localStorage.setItem('ogloszenia-kod',k);$('aiStat').textContent='Kod zapisany na tym telefonie.';kodUI()};
@@ -560,35 +599,61 @@ $('aiBox').addEventListener('click',e=>{
   if(e.target.id==='btnUndo'){undoEdits();e.target.closest('.row').innerHTML='<span class="mute">Przywrócono oryginalne zdjęcia.</span>'}
   if(e.target.id==='btnSee')step(1)});
 
-/* ---------- platformy ---------- */
-function renderPick(){
-  $('pick').innerHTML=Object.keys(P).map(k=>`<button class="${draft.pl[k]?'on':''}" data-p="${k}"><span class="pl ${k} ${draft.pl[k]?'done':''}" style="width:26px;height:26px;font-size:12px;margin-right:6px;vertical-align:middle">${k}</span>${P[k]}</button>`).join('');
-}
-$('pick').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;draft.pl[b.dataset.p]=!draft.pl[b.dataset.p];renderPick()};
-
-/* ---------- ogłoszenie ---------- */
+/* ---------- ogłoszenie (krok 2) ---------- */
 const fields=()=>({name:$('name').value.trim()||'Przedmiot',cond:$('cond').value,cat:$('cat').value.trim(),details:$('details').value.trim(),price:$('price').value,pickup:$('pickup').value.trim(),note:$('hint').value.trim()});
 const templateAd=f=>({t:f.name,d:`${f.name}. Stan: ${f.cond.toLowerCase()}.${f.details?'\n\n'+f.details:''}${f.pickup?'\n\n'+f.pickup+'.':''}`});
-$('btnTpl').onclick=()=>{draft.ad=templateAd(fields());draft.aiAd=false;$('genBox').className='ai hidden';renderAd()};
-function renderAd(){$('outTitle').value=draft.ad?.t||'';$('outDesc').value=draft.ad?.d||'';$('cp').textContent='';cnt()}
-const cnt=()=>$('tCnt').textContent=$('outTitle').value.length+' znaków';
-$('outTitle').oninput=()=>{if(draft.ad)draft.ad.t=$('outTitle').value;cnt()};
-$('outDesc').oninput=()=>{if(draft.ad)draft.ad.d=$('outDesc').value};
-const goRow=(k,btn)=>`<div class="go"><span class="pl ${k} done">${k}</span><b>${P[k]}</b><a class="btn" href="${URLS[k]}" target="_blank" rel="noopener">Otwórz</a>${btn}</div>`;
-function renderGo(){
-  const ks=Object.keys(P).filter(k=>draft.pl[k]);
-  $('go').innerHTML=ks.length?ks.map(k=>goRow(k,`<button class="${draft.posted[k]?'on':''}" data-done="${k}">${draft.posted[k]?'Wystawione ✓':'Jeszcze nie'}</button>`)).join(''):'<p class="mute">Nie wybrano żadnej platformy (krok 3).</p>';
+function applyTpl(){const a=templateAd(fields());$('outTitle').value=a.t;$('outDesc').value=a.d;cnt()}
+$('btnTpl').onclick=applyTpl;
+const cnt=()=>{const n=$('outTitle').value.length;$('tCnt').textContent=n+' znaków'+(n>70?' — za długi na OLX (do 70)':n&&n<16?' — za krótki na OLX (od 16)':'')};
+$('outTitle').oninput=cnt;
+$('cat').addEventListener('input',()=>{if(draft)draft.cats=null}); // ręcznie zmieniona kategoria zastępuje te od AI
+
+/* ---------- wystawianie: karta każdego serwisu z polami w kolejności jego formularza ---------- */
+const COND_MAP={ // nasze 5 stanów → słowa z formularza serwisu
+  O:['Nowe','Używane','Używane','Używane','Uszkodzone'],
+  V:['Nowy bez metki (albo „Nowy z metką”, jeśli ma metkę)','Bardzo dobry','Dobry','Zadowalający','Zadowalający (opisz wady)'],
+  F:['Nowy','Używany – jak nowy','Używany – dobry','Używany – zadowalający','Używany – zadowalający (opisz wady)'],
+  A:['Nowy','Używany','Używany','Używany','Uszkodzony'],
+  E:['Nowy','Używany','Używany','Używany','Na części lub niesprawny']};
+const ORDER={O:['ph','t','cat','d','price','cond','pickup'],V:['ph','t','d','cat','brand','size','cond','price'],
+  F:['ph','t','price','cat','cond','d','pickup'],A:['ph','t','cat','cond','d','price','pickup'],E:['ph','t','cat','cond','d','price']};
+const LBL={t:'Tytuł',cat:'Kategoria',d:'Opis',price:'Cena',cond:'Stan (wybierz w serwisie)',pickup:'Odbiór i wysyłka',brand:'Marka',size:'Rozmiar'};
+let cpVals=[],openK=null;
+function cardsHtml(a,posted,dl){
+  cpVals=[];
+  return Object.keys(P).map(k=>{
+    const done=!!posted[k],op=openK===k;let body='';
+    if(op){
+      const rows=ORDER[k].map(f=>{
+        if(f==='ph')return `<div class="fr"><div><small>Zdjęcia (${a.n})</small><span class="mute">Zapisz je na telefon, potem w serwisie dodaj z galerii w tej kolejności.</span><div class="row" style="margin-top:6px"><button data-dl="${dl}">Zapisz zdjęcia na telefon</button><span class="mute dlmsg"></span></div></div></div>`;
+        const v=String((f==='cat'?(a.cats?.[k]||a.cat):f==='cond'?COND_MAP[k][Math.max(0,CONDS.indexOf(a.cond))]:f==='price'?(+a.price||''):a[f])||'').trim();
+        if(!v&&(f==='brand'||f==='size'))return '';
+        let w='';
+        if(f==='t'){const n=v.length;if(k==='O'&&n>70)w=`<div class="warn">${n} znaków, OLX przyjmuje do 70. Skróć tytuł w kroku 2.</div>`;else if(k==='O'&&n&&n<16)w='<div class="warn">OLX wymaga co najmniej 16 znaków. Wydłuż tytuł w kroku 2.</div>';else if(k==='E'&&n>80)w=`<div class="warn">${n} znaków, eBay przyjmuje do 80.</div>`}
+        const copy=v&&f!=='cond'?`<button data-cpv="${cpVals.push(v)-1}">Kopiuj</button>`:'';
+        return `<div class="fr"><div><small>${LBL[f]}</small><div class="fv">${v?esc(v)+(f==='price'?' zł':''):'<span class="mute">pusto — uzupełnij w kroku 2</span>'}</div>${w}</div>${copy}</div>`}).join('');
+      body=`<div class="pcb">${rows}<div class="row" style="margin-top:10px"><a class="btn" href="${URLS[k]}" target="_blank" rel="noopener">Otwórz ${P[k]}</a><button class="${done?'on':''}" data-posted="${k}">${done?'Wystawione ✓':'Zaznacz: wystawione'}</button></div></div>`}
+    return `<div class="pc"><button class="pch" data-pk="${k}" aria-expanded="${op}"><span class="pl ${k} done">${k}</span><b>${P[k]}</b>${done?'<span class="badge ok">wystawione</span>':''}<span aria-hidden="true">${op?'▴':'▾'}</span></button>${body}</div>`}).join('');
 }
-$('go').onclick=e=>{const b=e.target.closest('[data-done]');if(!b)return;draft.posted[b.dataset.done]=!draft.posted[b.dataset.done];renderGo()};
+function cardsClick(e,toggle,rerender){
+  const h=e.target.closest('[data-pk]');
+  if(h){const box=e.currentTarget,k=h.dataset.pk;openK=openK===k?null:k;rerender();box.querySelector(`[data-pk="${k}"]`)?.scrollIntoView({block:'nearest'});return}
+  const c=e.target.closest('[data-cpv]');
+  if(c){copyText(cpVals[+c.dataset.cpv]).then(ok=>{c.textContent=ok?'Skopiowane ✓':'Nie udało się';c.classList.toggle('on',ok);setTimeout(()=>{c.textContent='Kopiuj';c.classList.remove('on')},1500)});return}
+  const p=e.target.closest('[data-posted]');if(p)toggle(p.dataset.posted);
+}
+const draftData=()=>({...fields(),t:$('outTitle').value.trim(),d:$('outDesc').value.trim(),cats:draft.cats,brand:draft.brand,size:draft.size,n:draft.photos.length});
+const renderCards=()=>$('cards').innerHTML=cardsHtml(draftData(),draft.posted,'draft');
+$('cards').onclick=e=>cardsClick(e,k=>{draft.posted[k]=!draft.posted[k];renderCards()},renderCards);
 
 async function saveDraft(){
   $('next').disabled=true;
   try{
-    const f=fields(),pl={};Object.keys(P).forEach(k=>pl[k]=draft.posted[k]&&draft.pl[k]?'done':'');
-    const it={id:newId(),name:f.name,price:+f.price||0,cond:f.cond,cat:f.cat,details:f.details,pickup:f.pickup,note:f.note,pl,sold:false,
-      ad:draft.ad||templateAd(f),created:Date.now(),photos:draft.photos.map(p=>p.blob),thumb:draft.photos[0]?await thumbOf(draft.photos[0].blob):''};
+    const f=fields(),pl={};Object.keys(P).forEach(k=>pl[k]=draft.posted[k]?'done':'');
+    const d=draftData(),it={id:newId(),name:f.name,price:+f.price||0,cond:f.cond,cat:f.cat,cats:draft.cats,brand:draft.brand,size:draft.size,details:f.details,pickup:f.pickup,note:f.note,pl,sold:false,
+      ad:{t:d.t||f.name,d:d.d},created:Date.now(),photos:draft.photos.map(p=>p.blob),thumb:draft.photos[0]?await thumbOf(draft.photos[0].blob):''};
     await put(it);lview='act';show('list');
-  }catch(e){$('genBox').className='ai err';$('genBox').textContent='Nie udało się zapisać ('+(e?.message||e)+').'}
+  }catch(e){$('saveMsg').textContent='Nie udało się zapisać ('+(e?.message||e)+').'}
   $('next').disabled=false;
 }
 
@@ -601,11 +666,15 @@ function openItem(id){
   $('vDl').classList.toggle('hidden',!viewUrls.length);$('vDl').querySelector('.dlmsg').textContent='';
   $('vMeta').textContent=[it.price?it.price+' zł':'',it.cond,it.cat].filter(Boolean).join(' · ');
   $('vTitle').value=it.ad?.t||'';$('vDesc').value=it.ad?it.ad.d:'Brak zapisanego ogłoszenia.';$('vCp').textContent='';
-  $('vGo').innerHTML=Object.keys(P).map(k=>goRow(k,it.pl?.[k]==='done'?'<span class="mute">wystawione</span>':'')).join('');
+  openK=null;renderVCards();
   show('view');
 }
+const itemData=it=>({name:it.name,cond:it.cond,cat:it.cat,cats:it.cats,brand:it.brand,size:it.size,price:it.price,pickup:it.pickup,t:it.ad?.t||it.name,d:it.ad?.d||'',n:(it.photos||[]).length});
+function renderVCards(){const it=items.find(x=>x.id===viewId);if(it)$('vCards').innerHTML=cardsHtml(itemData(it),Object.fromEntries(Object.keys(P).map(k=>[k,it.pl?.[k]==='done'])),'view')}
+$('vCards').onclick=e=>cardsClick(e,k=>{const old=items.find(x=>x.id===viewId);if(!old)return;const it={...old,pl:{...(old.pl||{})}};
+  it.pl[k]=it.pl[k]==='done'?(it.sold?'gone':''):'done';put(it).then(renderVCards,flash)},renderVCards);
 $('vSave').onclick=()=>{const old=items.find(x=>x.id===viewId);if(!old)return;
-  put({...old,ad:{t:$('vTitle').value,d:$('vDesc').value}}).then(()=>$('vCp').textContent='Zapisane ✓',()=>$('vCp').textContent='Błąd zapisu')};
+  put({...old,ad:{t:$('vTitle').value,d:$('vDesc').value}}).then(()=>{$('vCp').textContent='Zapisane ✓';renderVCards()},()=>$('vCp').textContent='Błąd zapisu')};
 $('vBack').onclick=()=>show('list');
 $('vDel').onclick=()=>{if(!delArm){delArm=true;$('vDel').textContent='Na pewno usunąć?';return}
   remove(viewId).then(()=>show('list'),flash)};
