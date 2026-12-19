@@ -619,6 +619,25 @@ const ORDER={O:['ph','t','cat','d','price','cond','pickup'],V:['ph','t','d','cat
   F:['ph','t','price','cat','cond','d','pickup'],A:['ph','t','cat','cond','d','price','pickup'],E:['ph','t','cat','cond','d','price']};
 const LBL={t:'Tytuł',cat:'Kategoria',d:'Opis',price:'Cena',cond:'Stan (wybierz w serwisie)',pickup:'Odbiór i wysyłka',brand:'Marka',size:'Rozmiar'};
 let cpVals=[],openK=null;
+/* instrukcja instalacji skryptu wypełniającego OLX, zależnie od urządzenia */
+const US_URL='https://bibilibak.github.io/ogloszenia/olx-wypelniacz.user.js';
+function installHint(){
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua),ff=/Firefox/.test(ua);
+  const steps=ios?[
+    'Zainstaluj z App Store darmową aplikację <a href="https://apps.apple.com/app/userscripts/id1463298887" target="_blank" rel="noopener"><b>Userscripts</b></a> i otwórz ją raz.',
+    'Wejdź w Ustawienia › Aplikacje › Safari › Rozszerzenia › Userscripts. Włącz je i przy „Wszystkie witryny” wybierz „Zezwalaj”.',
+    `W Safari otwórz <a href="${US_URL}" target="_blank">ten skrypt</a>, dotknij ikony puzzla (lub „aA”) na pasku adresu, potem Userscripts › „Instaluj”.`,
+    'Wróć tutaj i odśwież stronę. Pojawi się przycisk „Wystaw na OLX”. Aplikację otwieraj w Safari.']
+  :and&&!ff?[
+    'Chrome na Androidzie nie obsługuje dodatków. Zainstaluj z Google Play przeglądarkę <b>Firefox</b>.',
+    'W Firefoksie: menu ⋮ › Dodatki › <b>Violentmonkey</b> › „Dodaj”.',
+    'Otwórz tę aplikację w Firefoksie (ten sam adres), wróć do tego miejsca i postępuj dalej według instrukcji, która się tu pojawi.']
+  :[
+    `Zainstaluj dodatek <b>Violentmonkey</b>: <a href="${ff?'https://addons.mozilla.org/pl/firefox/addon/violentmonkey/':'https://chromewebstore.google.com/detail/violentmonkey/jinjaccalgkegednnccohejagnlnfdag'}" target="_blank" rel="noopener">${ff?'dla Firefoksa':'dla Chrome i Edge'}</a>. W Chrome może być potrzebne jeszcze: menu dodatku › Szczegóły › włącz „Zezwalaj na skrypty użytkownika”.`,
+    `Otwórz <a href="${US_URL}" target="_blank">ten skrypt</a> i kliknij „Zainstaluj”.`,
+    'Wróć tutaj i odśwież stronę. Pojawi się przycisk „Wystaw na OLX”.'];
+  return `<details style="margin-top:10px"><summary><b>Wystawiaj na OLX automatycznie</b>: zdjęcia, tytuł, opis, cena i stan wpiszą się same. Jednorazowa instalacja, dotknij tutaj.</summary><ol style="margin:8px 0 0 18px;padding:0">${steps.map(x=>`<li style="margin-bottom:6px">${x}</li>`).join('')}</ol><p class="mute">Ogłoszenia nikt nie publikuje za Ciebie: na końcu sprawdzasz je i sam klikasz w OLX „Dodaj ogłoszenie”.</p></details>`;
+}
 function cardsHtml(a,posted,dl){
   cpVals=[];
   return Object.keys(P).map(k=>{
@@ -632,7 +651,7 @@ function cardsHtml(a,posted,dl){
         if(f==='t'){const n=v.length;if(k==='O'&&n>150)w=`<div class="warn">${n} znaków, OLX przyjmuje do 150. Skróć tytuł w kroku 2.</div>`;else if(k==='O'&&n&&n<16)w='<div class="warn">OLX wymaga co najmniej 16 znaków. Wydłuż tytuł w kroku 2.</div>';else if(k==='E'&&n>80)w=`<div class="warn">${n} znaków, eBay przyjmuje do 80.</div>`}
         const copy=v&&f!=='cond'?`<button data-cpv="${cpVals.push(v)-1}">Kopiuj</button>`:'';
         return `<div class="fr"><div><small>${LBL[f]}</small><div class="fv">${v?esc(v)+(f==='price'?' zł':''):'<span class="mute">pusto — uzupełnij w kroku 2</span>'}</div>${w}</div>${copy}</div>`}).join('');
-      const auto=k==='O'?(document.documentElement.dataset.oglAuto?`<div class="row" style="margin-top:10px"><button class="pri" data-auto="${dl}">Wystaw na OLX: wypełnij wszystko samo</button><span class="mute automsg"></span></div>`:`<p class="mute" style="margin-top:8px">Żeby OLX wypełniał się sam (zdjęcia, tytuł, opis, cena, stan), zainstaluj raz dodatek <a href="https://addons.mozilla.org/pl/firefox/addon/violentmonkey/" target="_blank" rel="noopener">Violentmonkey</a>, a potem <a href="olx-wypelniacz.user.js" target="_blank">ten skrypt</a>. Odśwież tę stronę.</p>`):'';
+      const auto=k==='O'?(document.documentElement.dataset.oglAuto?`<div class="row" style="margin-top:10px"><button class="pri" data-auto="${dl}">Wystaw na OLX: wypełnij wszystko samo</button><span class="mute automsg"></span></div>`:installHint()):'';
       body=`<div class="pcb">${rows}${auto}<div class="row" style="margin-top:10px"><a class="btn" href="${URLS[k]}" target="_blank" rel="noopener">Otwórz ${P[k]}</a><button class="${done?'on':''}" data-posted="${k}">${done?'Wystawione ✓':'Zaznacz: wystawione'}</button></div></div>`}
     return `<div class="pc"><button class="pch" data-pk="${k}" aria-expanded="${op}"><span class="pl ${k} done">${k}</span><b>${P[k]}</b>${done?'<span class="badge ok">wystawione</span>':''}<span aria-hidden="true">${op?'▴':'▾'}</span></button>${body}</div>`}).join('');
 }

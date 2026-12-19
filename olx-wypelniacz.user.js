@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         Ogłoszenia → OLX (wypełniacz)
 // @namespace    https://bibilibak.github.io/ogloszenia/
-// @version      1.0
+// @version      1.1
 // @description  Przycisk „Wystaw na OLX” w aplikacji Ogłoszenia otwiera OLX i sam wypełnia tytuł, zdjęcia, stan, cenę i opis. Ogłoszenia nie publikuje — „Dodaj ogłoszenie” klikasz sam.
 // @match        https://bibilibak.github.io/ogloszenia/*
 // @match        http://localhost/*
 // @match        http://127.0.0.1/*
 // @match        https://www.olx.pl/adding*
 // @match        https://www.olx.pl/d/adding*
+// @match        https://m.olx.pl/adding*
 // @grant        GM.setValue
 // @grant        GM.getValue
 // @grant        GM.deleteValue
@@ -24,7 +25,7 @@
 (function () {
   'use strict';
   const KEY = 'olx-ogloszenie';
-  const VER = '1.0';
+  const VER = '1.1';
   const set = (k, v) => (typeof GM !== 'undefined' && GM.setValue ? GM.setValue(k, v) : Promise.resolve(GM_setValue(k, v)));
   const get = k => (typeof GM !== 'undefined' && GM.getValue ? GM.getValue(k) : Promise.resolve(GM_getValue(k)));
   const del = k => (typeof GM !== 'undefined' && GM.deleteValue ? GM.deleteValue(k) : Promise.resolve(GM_deleteValue(k)));
@@ -32,7 +33,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* ---------- 1. Strona aplikacji: odbierz ogłoszenie i otwórz OLX ---------- */
-  if (location.hostname !== 'www.olx.pl') {
+  if (!/(^|\.)olx\.pl$/.test(location.hostname)) {
     // aplikacja widzi, że skrypt jest zainstalowany (przy document-start <html> może jeszcze nie istnieć)
     const mark = () => { if (document.documentElement) { document.documentElement.dataset.oglAuto = VER; return true; } };
     if (!mark()) new MutationObserver((m, o) => { if (mark()) o.disconnect(); }).observe(document, { childList: true });
@@ -76,9 +77,7 @@
   function note(txt, ok) {
     if (!box) {
       box = document.createElement('div');
-      box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);max-width:92vw;padding:12px 16px;border-radius:12px;font:15px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);cursor:pointer';
-      box.title = 'Kliknij, żeby schować';
-      box.onclick = () => box.remove();
+      box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);max-width:92vw;padding:12px 16px;border-radius:12px;font:15px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);pointer-events:none;opacity:.96'; // nie zasłania przycisków OLX
       document.body.append(box);
     }
     box.style.background = ok === false ? '#ffe3e0' : ok ? '#dff5e3' : '#fff8d6';
@@ -90,67 +89,79 @@
     const wrap = $('[data-cy="parameters.state"]');
     const input = wrap && wrap.querySelector('input');
     if (!input || !word) return false;
+    const find = () => [...document.querySelectorAll('[role="option"]')].find(o => o.textContent.trim().toLowerCase().startsWith(word.toLowerCase()));
     input.focus(); input.click();
-    (wrap.querySelector('button') || input).click();
-    const opt = await waitFor(() => [...document.querySelectorAll('[role="option"]')].find(o => o.textContent.trim().toLowerCase().startsWith(word.toLowerCase())), 4000);
+    let opt = await waitFor(find, 1200);
+    if (!opt && wrap.querySelector('button')) { wrap.querySelector('button').click(); opt = await waitFor(find, 3000); }
     if (!opt) { document.body.click(); return false; }
     opt.click();
     return true;
   }
 
+  // Każde pole wypełniamy, gdy pojawi się na ekranie. Dzięki temu działa i na komputerze
+  // (wszystko na jednym ekranie), i na telefonie (formularz w kilku krokach).
   async function fill(ad) {
-    const missing = [];
-    // Ekran 1: tylko tytuł i „Dalej”
-    const title = await waitFor(() => $('input#title'));
-    if (!title) { note('nie znalazłem pola tytułu na OLX. Czy jesteś zalogowany?', false); return; }
-    await sleep(500);
-    if (!$('textarea#description')) {
-      note('wpisuję tytuł…');
-      typeInto(title, ad.t);
-      await sleep(400);
-      const next = title.form && title.form.querySelector('button[type="submit"]');
-      if (next) next.click();
-      if (!await waitFor(() => $('textarea#description'), 20000)) {
-        note('OLX nie przeszedł do formularza. Kliknij „Dalej” sam — reszta wypełni się po chwili.', false);
-        if (!await waitFor(() => $('textarea#description'), 120000)) return;
-      }
-      await sleep(800);
-    }
-    note('wypełniam pola…');
-    const t2 = $('input#title');
-    if (t2 && t2.value !== ad.t) typeInto(t2, ad.t);
-
-    // Zdjęcia: wszystkie naraz do pierwszego pola (pole przyjmuje kilka plików)
     const photos = (ad.photos || []).slice(0, 8);
-    if (photos.length) {
-      const inp = $('input[data-testid="attach-photos-input"]');
-      if (inp) {
-        const dt = new DataTransfer();
-        photos.forEach((u, i) => dt.items.add(dataUrlToFile(u, `zdjecie-${String(i + 1).padStart(2, '0')}.jpg`)));
-        inp.files = dt.files;
-        inp.dispatchEvent(new Event('input', { bubbles: true }));
-        inp.dispatchEvent(new Event('change', { bubbles: true }));
-      } else missing.push('zdjęcia');
+    const todo = { t: 'tytuł', ph: photos.length ? 'zdjęcia' : null, price: ad.price ? 'cena' : null, d: ad.d ? 'opis' : null, st: ad.cond ? 'stan' : null };
+    Object.keys(todo).forEach(k => { if (!todo[k]) delete todo[k]; });
+    const seen = {}, tries = { st: 0 }, done = [];
+    let nextClicked = false, busy = false;
+    const ready = (k, el) => { if (!el) { delete seen[k]; return false; } seen[k] = seen[k] || Date.now(); return Date.now() - seen[k] > 600; };
+    const finish = k => { done.push(todo[k]); delete todo[k]; };
+    const status = () => note(Object.keys(todo).length
+      ? 'wypełnione: ' + (done.join(', ') || 'nic') + '. Czekam na: ' + Object.values(todo).join(', ') + ' — przejdź dalej w formularzu, jeśli trzeba.'
+      : 'wypełnione. Sprawdź kategorię, którą zaproponował OLX, i pozostałe pola, potem kliknij „Dodaj ogłoszenie”.' +
+        ((ad.photos || []).length > 8 ? ' OLX przyjmuje 8 zdjęć, wgrałem pierwsze 8.' : ''), Object.keys(todo).length ? undefined : true);
+
+    async function step() {
+      if (busy) return; busy = true;
+      try {
+        const title = $('input#title');
+        if (todo.t && ready('t', title)) {
+          if (title.value !== ad.t) typeInto(title, ad.t);
+          finish('t'); status();
+        }
+        // pierwszy ekran OLX: sam tytuł → klikamy „Dalej” (nigdy „Dodaj ogłoszenie”)
+        if (!nextClicked && title && title.value === ad.t && !$('textarea#description') && !$('input[data-testid="attach-photos-input"]')) {
+          const btn = [...document.querySelectorAll('button[type="submit"], button')].find(x => /^\s*dalej\s*$/i.test(x.textContent));
+          if (btn) { nextClicked = true; await sleep(300); btn.click(); }
+        }
+        const inp = $('input[data-testid="attach-photos-input"]');
+        if (todo.ph && ready('ph', inp)) {
+          const dt = new DataTransfer();
+          photos.forEach((u, i) => dt.items.add(dataUrlToFile(u, `zdjecie-${String(i + 1).padStart(2, '0')}.jpg`)));
+          inp.files = dt.files;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+          finish('ph'); status();
+        }
+        const sell = $('[data-testid="select-price"]'), price = $('input[data-testid="price-input"]');
+        if (todo.price && (ready('sell', sell) || ready('price', price))) {
+          if (!price && sell) sell.click();
+          const pr = price || await waitFor(() => $('input[data-testid="price-input"]'), 3000);
+          if (pr) { typeInto(pr, String(ad.price)); finish('price'); status(); }
+        }
+        const desc = $('textarea#description');
+        if (todo.d && ready('d', desc)) { typeInto(desc, ad.d); finish('d'); status(); }
+        const stw = $('[data-cy="parameters.state"]');
+        if (todo.st && tries.st < 3 && ready('st', stw)) {
+          tries.st++;
+          if (await chooseState(ad.cond)) { finish('st'); status(); }
+          else if (tries.st >= 3) { todo.st = 'stan („' + ad.cond + '” — wybierz sam)'; status(); }
+        }
+      } finally { busy = false; }
     }
 
-    // Cena (najpierw zakładka „Sprzedam”)
-    if (ad.price) {
-      const sell = $('[data-testid="select-price"]'); if (sell) sell.click();
-      const price = await waitFor(() => $('input[data-testid="price-input"]'), 3000);
-      if (price) typeInto(price, String(ad.price)); else missing.push('cena');
+    status();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 10 * 60 * 1000) {
+      await step();
+      const left = Object.keys(todo).filter(k => !(k === 'st' && tries.st >= 3));
+      if (!left.length) break;
+      await sleep(400);
     }
-
-    // Opis
-    const desc = $('textarea#description');
-    if (desc && ad.d) typeInto(desc, ad.d);
-
-    // Stan
-    if (ad.cond && !await chooseState(ad.cond)) missing.push('stan („' + ad.cond + '”)');
-
     await del(KEY);
-    const extra = (ad.photos || []).length > 8 ? ' OLX przyjmuje 8 zdjęć, wgrałem pierwsze 8.' : '';
-    note((missing.length ? 'prawie gotowe — uzupełnij sam: ' + missing.join(', ') + '. ' : 'wypełnione. ') +
-      'Sprawdź kategorię, którą zaproponował OLX, i pozostałe pola, potem kliknij „Dodaj ogłoszenie”.' + extra, !missing.length);
+    status();
   }
 
   (async () => {
