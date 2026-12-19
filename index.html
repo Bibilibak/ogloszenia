@@ -682,7 +682,7 @@ async function autoOLX(btn){
     const r=await fetch(SERWER+'/olx',{method:'POST',headers:{'Content-Type':'application/json','X-Kod':encodeURIComponent(getKod())},body:JSON.stringify(ad)});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.id)throw new Error(j.error||('błąd serwera '+r.status));
-    msg.innerHTML=`<a class="btn pri" href="https://www.olx.pl/#ogloszenia=${j.id}" target="_blank" rel="noopener">Otwórz OLX ›</a><p class="mute" style="margin:6px 0 0">Zaloguj się, jeśli OLX poprosi. Pola wypełnią się same, na końcu sam klikasz „Dodaj ogłoszenie”. Link działa przez godzinę.</p>`;
+    msg.innerHTML=`<a class="btn pri" href="${SERWER}/otworz/${j.id}" target="_blank" rel="noopener">Otwórz OLX ›</a><p class="mute" style="margin:6px 0 0">Otworzy się Safari, a potem OLX (nie aplikacja OLX). Jeśli OLX każe się zalogować, zaloguj się: potem formularz wypełni się sam. Na końcu sam klikasz „Dodaj ogłoszenie”. Link działa przez godzinę.</p>`;
   }catch(e){msg.textContent='Nie udało się: '+(e?.message||e)}
   btn.disabled=false;
 }

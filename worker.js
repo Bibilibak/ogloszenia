@@ -40,6 +40,21 @@ export default {
       return v ? new Response(v, { headers: naOlx }) : new Response(JSON.stringify({ error: 'Ogłoszenie wygasło albo nie istnieje.' }), { status: 404, headers: naOlx });
     }
 
+    // GET /otworz/<id> – strona przejściowa: sama przenosi Safari na OLX. Przejście bez dotknięcia
+    // nie otwiera aplikacji OLX (zwykły link do olx.pl na iPhonie otwiera aplikację, a tam nie ma skryptu).
+    const o = url.pathname.match(/^\/otworz\/([a-f0-9-]{36})$/);
+    if (req.method === 'GET' && o) {
+      const cel = 'https://www.olx.pl/#ogloszenia=' + o[1];
+      const html = `<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Otwieram OLX…</title><style>body{font:17px/1.5 system-ui,sans-serif;max-width:34em;margin:0 auto;padding:24px;color:#222;background:#f6f5f2}a{color:#2f6f5e}</style></head><body>
+<h2>Otwieram OLX…</h2>
+<p>Jeśli zamiast strony otworzyła się <b>aplikacja OLX</b>, wróć tutaj, <b>przytrzymaj palec</b> na linku niżej i wybierz <b>„Otwórz w nowej karcie”</b>.</p>
+<p><a href="${cel}">${cel.replace('#', '<wbr>#')}</a></p>
+<p style="color:#666">Pola wypełnia skrypt w Safari, a aplikacja OLX go nie ma.</p>
+<script>setTimeout(function(){location.replace(${JSON.stringify(cel)})},700)</script></body></html>`;
+      return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+
     if (!env.GEMINI_KEY || !env.KOD) return odp({ error: 'Serwer nie ma ustawionego klucza albo kodu.' }, 500, origin);
     // Kod przychodzi zakodowany (encodeURIComponent), bo nagłówki nie znoszą polskich liter.
     // Wielkość liter i spacje na brzegach nie mają znaczenia.
