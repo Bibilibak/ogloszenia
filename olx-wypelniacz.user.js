@@ -1,22 +1,19 @@
 // ==UserScript==
 // @name         Ogłoszenia → OLX (wypełniacz)
 // @namespace    https://bibilibak.github.io/ogloszenia/
-// @version      1.1
-// @description  Przycisk „Wystaw na OLX” w aplikacji Ogłoszenia otwiera OLX i sam wypełnia tytuł, zdjęcia, stan, cenę i opis. Ogłoszenia nie publikuje — „Dodaj ogłoszenie” klikasz sam.
-// @match        https://bibilibak.github.io/ogloszenia/*
-// @match        http://localhost/*
-// @match        http://127.0.0.1/*
-// @match        https://www.olx.pl/adding*
-// @match        https://www.olx.pl/d/adding*
-// @match        https://m.olx.pl/adding*
+// @version      2.0
+// @description  Link „Otwórz OLX” z aplikacji Ogłoszenia: skrypt sam wypełnia na OLX tytuł, zdjęcia, stan, cenę i opis. Ogłoszenia nie publikuje — „Dodaj ogłoszenie” klikasz sam.
+// @match        https://www.olx.pl/*
+// @match        https://m.olx.pl/*
 // @grant        GM.setValue
 // @grant        GM.getValue
 // @grant        GM.deleteValue
-// @grant        GM.openInTab
+// @grant        GM.xmlHttpRequest
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_deleteValue
-// @grant        GM_openInTab
+// @grant        GM_xmlhttpRequest
+// @connect      ogloszenia.ibibilibak.workers.dev
 // @run-at       document-start
 // @downloadURL  https://bibilibak.github.io/ogloszenia/olx-wypelniacz.user.js
 // @updateURL    https://bibilibak.github.io/ogloszenia/olx-wypelniacz.user.js
@@ -25,29 +22,21 @@
 (function () {
   'use strict';
   const KEY = 'olx-ogloszenie';
-  const VER = '1.1';
+  const VER = '2.0';
   const set = (k, v) => (typeof GM !== 'undefined' && GM.setValue ? GM.setValue(k, v) : Promise.resolve(GM_setValue(k, v)));
   const get = k => (typeof GM !== 'undefined' && GM.getValue ? GM.getValue(k) : Promise.resolve(GM_getValue(k)));
   const del = k => (typeof GM !== 'undefined' && GM.deleteValue ? GM.deleteValue(k) : Promise.resolve(GM_deleteValue(k)));
-  const openTab = u => (typeof GM !== 'undefined' && GM.openInTab ? GM.openInTab(u, false) : typeof GM_openInTab === 'function' ? GM_openInTab(u, false) : window.open(u, '_blank'));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-  /* ---------- 1. Strona aplikacji: odbierz ogłoszenie i otwórz OLX ---------- */
-  if (!/(^|\.)olx\.pl$/.test(location.hostname)) {
-    // aplikacja widzi, że skrypt jest zainstalowany (przy document-start <html> może jeszcze nie istnieć)
-    const mark = () => { if (document.documentElement) { document.documentElement.dataset.oglAuto = VER; return true; } };
-    if (!mark()) new MutationObserver((m, o) => { if (mark()) o.disconnect(); }).observe(document, { childList: true });
-    window.addEventListener('message', async e => {
-      if (e.source !== window || !e.data || e.data.type !== 'ogl-wystaw' || e.data.site !== 'O') return;
-      try {
-        await set(KEY, JSON.stringify({ ...e.data.ad, ts: Date.now() }));
-        openTab('https://www.olx.pl/adding/');
-        window.postMessage({ type: 'ogl-wystaw-ok' }, '*');
-      } catch (err) {
-        window.postMessage({ type: 'ogl-wystaw-blad', msg: String(err && err.message || err) }, '*');
-      }
-    });
-    return;
+  const SERWER = 'https://ogloszenia.ibibilibak.workers.dev';
+  // pobranie ogłoszenia z serwera aplikacji (GM.xmlHttpRequest omija ograniczenia strony OLX)
+  function pobierz(id) {
+    const url = SERWER + '/olx/' + id;
+    const xhr = typeof GM !== 'undefined' && GM.xmlHttpRequest ? GM.xmlHttpRequest : typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null;
+    if (!xhr) return fetch(url).then(r => r.ok ? r.json() : r.json().then(j => { throw new Error(j.error || r.status); }));
+    return new Promise((ok, no) => xhr({ method: 'GET', url, onload: r => {
+      let j = {}; try { j = JSON.parse(r.responseText); } catch (e) {}
+      r.status === 200 ? ok(j) : no(new Error(j.error || ('serwer ' + r.status)));
+    }, onerror: () => no(new Error('brak połączenia z serwerem')) }));
   }
 
   /* ---------- 2. OLX: wypełnij formularz ---------- */
@@ -165,11 +154,38 @@
   }
 
   (async () => {
-    const raw = await get(KEY);
-    if (!raw) return;
-    let ad; try { ad = JSON.parse(raw); } catch (e) { await del(KEY); return; }
-    if (!ad || Date.now() - (ad.ts || 0) > 15 * 60 * 1000) { await del(KEY); return; } // stare dane: nie ruszaj
+    const onAdding = /\/adding/.test(location.pathname);
+    // 1) link z aplikacji: https://www.olx.pl/#ogloszenia=<id> → zapamiętaj (przetrwa logowanie) i idź do formularza
+    const h = location.hash.match(/ogloszenia=([a-f0-9-]{36})/);
+    if (h) {
+      await set(KEY, JSON.stringify({ id: h[1], ts: Date.now() }));
+      history.replaceState(null, '', location.pathname + location.search);
+      await waitFor(() => document.body, 10000);
+      note('mam ogłoszenie z aplikacji, otwieram formularz OLX…');
+      setTimeout(() => location.assign(location.origin + '/adding/'), 600);
+      return;
+    }
+    let raw = await get(KEY);
     await waitFor(() => document.body, 10000);
+    if (!raw) {
+      if (onAdding) { note('skrypt działa, ale nie ma ogłoszenia do wpisania. W aplikacji Ogłoszenia dotknij „Wystaw na OLX”, potem „Otwórz OLX”.'); setTimeout(() => box && box.remove(), 8000); }
+      return;
+    }
+    let p; try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { await del(KEY); return; }
+    if (!p || !p.id || Date.now() - (p.ts || 0) > 60 * 60 * 1000) { await del(KEY); return; } // starsze niż godzina: nie ruszaj
+    if (!onAdding) {
+      // np. po zalogowaniu OLX wrócił na stronę główną: przejdź do formularza (raz)
+      if (!p.redirected) {
+        p.redirected = true; await set(KEY, JSON.stringify(p));
+        note('mam ogłoszenie z aplikacji, przechodzę do formularza OLX…');
+        setTimeout(() => location.assign(location.origin + '/adding/'), 800);
+      } else note('mam ogłoszenie z aplikacji. Zaloguj się, jeśli trzeba, potem otwórz „Dodaj ogłoszenie”, a pola wypełnią się same.');
+      return;
+    }
+    note('pobieram ogłoszenie z aplikacji…');
+    let ad;
+    try { ad = await pobierz(p.id); }
+    catch (err) { note('nie udało się pobrać ogłoszenia: ' + err.message + '. Wróć do aplikacji i dotknij „Wystaw na OLX” jeszcze raz.', false); await del(KEY); return; }
     fill(ad).catch(err => note('błąd: ' + (err && err.message || err), false));
   })();
 })();

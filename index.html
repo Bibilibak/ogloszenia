@@ -626,17 +626,17 @@ function installHint(){
   const steps=ios?[
     'Zainstaluj z App Store darmową aplikację <a href="https://apps.apple.com/app/userscripts/id1463298887" target="_blank" rel="noopener"><b>Userscripts</b></a> i otwórz ją raz.',
     'Wejdź w Ustawienia › Aplikacje › Safari › Rozszerzenia › Userscripts. Włącz je i przy „Wszystkie witryny” wybierz „Zezwalaj”.',
-    `W Safari otwórz <a href="${US_URL}" target="_blank">ten skrypt</a>, dotknij ikony puzzla (lub „aA”) na pasku adresu, potem Userscripts › „Instaluj”.`,
-    'Wróć tutaj i odśwież stronę. Pojawi się przycisk „Wystaw na OLX”. Aplikację otwieraj w Safari.']
+    `W Safari otwórz <a href="${US_URL}" target="_blank">ten skrypt</a>, dotknij „aA” (albo ikony puzzla) na pasku adresu, potem Userscripts › „Instaluj”.`,
+    'Przy pierwszym wejściu na OLX Safari może zapytać, czy Userscripts może działać na olx.pl. Wybierz „Zezwalaj zawsze”. Jeśli nic się nie wypełnia, dotknij na stronie OLX „aA” › Userscripts i zezwól.']
   :and&&!ff?[
     'Chrome na Androidzie nie obsługuje dodatków. Zainstaluj z Google Play przeglądarkę <b>Firefox</b>.',
     'W Firefoksie: menu ⋮ › Dodatki › <b>Violentmonkey</b> › „Dodaj”.',
-    'Otwórz tę aplikację w Firefoksie (ten sam adres), wróć do tego miejsca i postępuj dalej według instrukcji, która się tu pojawi.']
+    `W Firefoksie otwórz <a href="${US_URL}" target="_blank">ten skrypt</a> i dotknij „Zainstaluj”.`,
+    'Ustaw Firefoksa jako domyślną przeglądarkę albo otwieraj w nim link „Otwórz OLX”. Strona OLX musi otworzyć się w Firefoksie, bo tylko tam jest skrypt.']
   :[
     `Zainstaluj dodatek <b>Violentmonkey</b>: <a href="${ff?'https://addons.mozilla.org/pl/firefox/addon/violentmonkey/':'https://chromewebstore.google.com/detail/violentmonkey/jinjaccalgkegednnccohejagnlnfdag'}" target="_blank" rel="noopener">${ff?'dla Firefoksa':'dla Chrome i Edge'}</a>. W Chrome może być potrzebne jeszcze: menu dodatku › Szczegóły › włącz „Zezwalaj na skrypty użytkownika”.`,
-    `Otwórz <a href="${US_URL}" target="_blank">ten skrypt</a> i kliknij „Zainstaluj”.`,
-    'Wróć tutaj i odśwież stronę. Pojawi się przycisk „Wystaw na OLX”.'];
-  return `<details style="margin-top:10px"><summary><b>Wystawiaj na OLX automatycznie</b>: zdjęcia, tytuł, opis, cena i stan wpiszą się same. Jednorazowa instalacja, dotknij tutaj.</summary><ol style="margin:8px 0 0 18px;padding:0">${steps.map(x=>`<li style="margin-bottom:6px">${x}</li>`).join('')}</ol><p class="mute">Ogłoszenia nikt nie publikuje za Ciebie: na końcu sprawdzasz je i sam klikasz w OLX „Dodaj ogłoszenie”.</p></details>`;
+    `Otwórz <a href="${US_URL}" target="_blank">ten skrypt</a> i kliknij „Zainstaluj”.`];
+  return `<details style="margin-top:10px"><summary>Pierwszy raz na tym telefonie? Żeby OLX wypełniał się sam, trzeba raz zainstalować mały skrypt. Dotknij tutaj.</summary><ol style="margin:8px 0 0 18px;padding:0">${steps.map(x=>`<li style="margin-bottom:6px">${x}</li>`).join('')}</ol><p class="mute">Ogłoszenia nikt nie publikuje za Ciebie: na końcu sprawdzasz je i sam klikasz w OLX „Dodaj ogłoszenie”.</p></details>`;
 }
 function cardsHtml(a,posted,dl){
   cpVals=[];
@@ -651,7 +651,7 @@ function cardsHtml(a,posted,dl){
         if(f==='t'){const n=v.length;if(k==='O'&&n>150)w=`<div class="warn">${n} znaków, OLX przyjmuje do 150. Skróć tytuł w kroku 2.</div>`;else if(k==='O'&&n&&n<16)w='<div class="warn">OLX wymaga co najmniej 16 znaków. Wydłuż tytuł w kroku 2.</div>';else if(k==='E'&&n>80)w=`<div class="warn">${n} znaków, eBay przyjmuje do 80.</div>`}
         const copy=v&&f!=='cond'?`<button data-cpv="${cpVals.push(v)-1}">Kopiuj</button>`:'';
         return `<div class="fr"><div><small>${LBL[f]}</small><div class="fv">${v?esc(v)+(f==='price'?' zł':''):'<span class="mute">pusto — uzupełnij w kroku 2</span>'}</div>${w}</div>${copy}</div>`}).join('');
-      const auto=k==='O'?(document.documentElement.dataset.oglAuto?`<div class="row" style="margin-top:10px"><button class="pri" data-auto="${dl}">Wystaw na OLX: wypełnij wszystko samo</button><span class="mute automsg"></span></div>`:installHint()):'';
+      const auto=k==='O'?`<div class="row" style="margin-top:10px"><button class="pri" data-auto="${dl}">Wystaw na OLX: wypełnij wszystko samo</button></div><div class="automsg" style="margin-top:6px"></div>${installHint()}`:'';
       body=`<div class="pcb">${rows}${auto}<div class="row" style="margin-top:10px"><a class="btn" href="${URLS[k]}" target="_blank" rel="noopener">Otwórz ${P[k]}</a><button class="${done?'on':''}" data-posted="${k}">${done?'Wystawione ✓':'Zaznacz: wystawione'}</button></div></div>`}
     return `<div class="pc"><button class="pch" data-pk="${k}" aria-expanded="${op}"><span class="pl ${k} done">${k}</span><b>${P[k]}</b>${done?'<span class="badge ok">wystawione</span>':''}<span aria-hidden="true">${op?'▴':'▾'}</span></button>${body}</div>`}).join('');
 }
@@ -669,19 +669,24 @@ function smallJpeg(blob){return new Promise(ok=>{const u=URL.createObjectURL(blo
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.88))};
   im.onerror=()=>{URL.revokeObjectURL(u);const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(blob)};im.src=u})}
 async function autoOLX(btn){
-  const msg=btn.parentElement.querySelector('.automsg');let a,blobs;
+  const msg=btn.closest('.pcb').querySelector('.automsg');let a,blobs;
   if(btn.dataset.auto==='draft'){a=draftData();blobs=draft.photos.map(p=>p.blob)}
   else{const it=items.find(x=>x.id===viewId);if(!it)return;a=itemData(it);blobs=it.photos||[]}
   if(!a.t||a.t.length<16){msg.textContent='Tytuł musi mieć co najmniej 16 znaków.';return}
+  if(!getKod()){msg.textContent='Najpierw wpisz kod dostępu (krok 2, przy AI).';return}
   btn.disabled=true;msg.textContent='Przygotowuję zdjęcia…';
-  const photos=[];for(const b of blobs.slice(0,8))photos.push(await smallJpeg(b));
-  const ad={t:a.t.slice(0,150),d:a.d,price:+a.price||'',cond:COND_MAP.O[Math.max(0,CONDS.indexOf(a.cond))],photos};
-  const done=ev=>{if(!ev.data||!/^ogl-wystaw-/.test(ev.data.type))return;removeEventListener('message',done);clearTimeout(tm);btn.disabled=false;
-    msg.textContent=ev.data.type==='ogl-wystaw-ok'?'Otwieram OLX, pola wypełnią się same. Na końcu kliknij tam „Dodaj ogłoszenie”.':'Nie udało się: '+ev.data.msg};
-  const tm=setTimeout(()=>{removeEventListener('message',done);btn.disabled=false;msg.textContent='Skrypt nie odpowiada. Sprawdź, czy Violentmonkey jest włączony, i odśwież stronę.'},5000);
-  addEventListener('message',done);
-  postMessage({type:'ogl-wystaw',site:'O',ad},'*');
+  try{
+    const photos=[];for(const b of blobs.slice(0,8))photos.push(await smallJpeg(b));
+    const ad={t:a.t.slice(0,150),d:a.d,price:+a.price||'',cond:COND_MAP.O[Math.max(0,CONDS.indexOf(a.cond))],photos};
+    msg.textContent='Wysyłam…';
+    const r=await fetch(SERWER+'/olx',{method:'POST',headers:{'Content-Type':'application/json','X-Kod':encodeURIComponent(getKod())},body:JSON.stringify(ad)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.id)throw new Error(j.error||('błąd serwera '+r.status));
+    msg.innerHTML=`<a class="btn pri" href="https://www.olx.pl/#ogloszenia=${j.id}" target="_blank" rel="noopener">Otwórz OLX ›</a><p class="mute" style="margin:6px 0 0">Zaloguj się, jeśli OLX poprosi. Pola wypełnią się same, na końcu sam klikasz „Dodaj ogłoszenie”. Link działa przez godzinę.</p>`;
+  }catch(e){msg.textContent='Nie udało się: '+(e?.message||e)}
+  btn.disabled=false;
 }
+
 const draftData=()=>({...fields(),t:$('outTitle').value.trim(),d:$('outDesc').value.trim(),cats:draft.cats,brand:draft.brand,size:draft.size,n:draft.photos.length});
 const renderCards=()=>$('cards').innerHTML=cardsHtml(draftData(),draft.posted,'draft');
 $('cards').onclick=e=>cardsClick(e,k=>{draft.posted[k]=!draft.posted[k];renderCards()},renderCards);
