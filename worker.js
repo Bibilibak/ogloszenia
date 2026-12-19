@@ -55,6 +55,20 @@ export default {
       return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
+    // POST /diag/<id> – skrypt na OLX przysyła budowę formularza (bez wpisanych wartości), gdy czegoś nie znalazł.
+    // Przyjmowane tylko dla istniejącego ogłoszenia. GET /diag – ostatni raport (do poprawiania skryptu).
+    const dg = url.pathname.match(/^\/diag\/([a-f0-9-]{36})$/);
+    const naDiag = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+    if (req.method === 'POST' && dg && env.OLX) {
+      if (!(await env.OLX.get('ad:' + dg[1]))) return new Response('{"error":"brak ogłoszenia"}', { status: 404, headers: naDiag });
+      const t = await req.text();
+      if (t.length > 300000) return new Response('{"error":"za duże"}', { status: 413, headers: naDiag });
+      await env.OLX.put('diag:ostatni', t, { expirationTtl: 3 * 86400 });
+      return new Response('{"ok":true}', { headers: naDiag });
+    }
+    if (req.method === 'GET' && url.pathname === '/diag' && env.OLX)
+      return new Response((await env.OLX.get('diag:ostatni')) || '{}', { headers: naDiag });
+
     if (!env.GEMINI_KEY || !env.KOD) return odp({ error: 'Serwer nie ma ustawionego klucza albo kodu.' }, 500, origin);
     // Kod przychodzi zakodowany (encodeURIComponent), bo nagłówki nie znoszą polskich liter.
     // Wielkość liter i spacje na brzegach nie mają znaczenia.
