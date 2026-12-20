@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Ogłoszenia → OLX (wypełniacz)
 // @namespace    https://bibilibak.github.io/ogloszenia/
-// @version      2.1
+// @version      2.2
 // @description  Link „Otwórz OLX” z aplikacji Ogłoszenia: skrypt sam wypełnia na OLX tytuł, zdjęcia, stan, cenę i opis. Ogłoszenia nie publikuje — „Dodaj ogłoszenie” klikasz sam.
 // @match        https://www.olx.pl/*
 // @match        https://m.olx.pl/*
@@ -22,7 +22,7 @@
 (function () {
   'use strict';
   const KEY = 'olx-ogloszenie';
-  const VER = '2.1';
+  const VER = '2.2';
   const set = (k, v) => (typeof GM !== 'undefined' && GM.setValue ? GM.setValue(k, v) : Promise.resolve(GM_setValue(k, v)));
   const get = k => (typeof GM !== 'undefined' && GM.getValue ? GM.getValue(k) : Promise.resolve(GM_getValue(k)));
   const del = k => (typeof GM !== 'undefined' && GM.deleteValue ? GM.deleteValue(k) : Promise.resolve(GM_deleteValue(k)));
@@ -55,7 +55,7 @@
       if (out.length > 450) break;
       if (el.closest('footer,header,[data-testid="partner-logos-strip"]')) continue;
       const r = { tag: el.tagName.toLowerCase() };
-      for (const a of ['id', 'name', 'type', 'role', 'data-testid', 'data-cy', 'placeholder', 'aria-label', 'for', 'aria-expanded', 'aria-checked', 'aria-pressed'])
+      for (const a of ['id', 'name', 'type', 'role', 'data-testid', 'data-cy', 'data-nx-name', 'placeholder', 'aria-label', 'for', 'aria-expanded', 'aria-checked', 'aria-pressed', 'aria-selected', 'readonly'])
         if (el.hasAttribute(a)) r[a] = String(el.getAttribute(a)).slice(0, 60);
       if (/^(input|textarea)$/i.test(el.tagName)) { if (el.type !== 'file') r.len = (el.value || '').length; }
       else { const t = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' '); if (t && t.length < 80) r.text = t; }
@@ -102,33 +102,139 @@
 
   const widac = el => !!(el && (el.offsetParent || el.getClientRects().length));
   const txt = el => (el.innerText || el.textContent || '').trim();
+  const norm = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  // „prawdziwe” dotknięcie: część komponentów OLX reaguje na pointerdown/mousedown, a nie na samo click
+  function tap(el) {
+    const o = { bubbles: true, cancelable: true, view: window };
+    try { el.dispatchEvent(new PointerEvent('pointerdown', o)); } catch (e) {}
+    el.dispatchEvent(new MouseEvent('mousedown', o));
+    try { el.dispatchEvent(new PointerEvent('pointerup', o)); } catch (e) {}
+    el.dispatchEvent(new MouseEvent('mouseup', o));
+    el.click();
+  }
+  // React słucha focusin; na iPhonie focus() bez dotknięcia palcem bywa ignorowane, więc wtedy wysyłamy zdarzenie sami
+  function focusReact(el) {
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+    if (document.activeElement !== el) el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  }
+  // krótki opis budowy fragmentu strony (do raportu), bez wpisanych wartości
+  function snap(root, max = 60) {
+    const out = [];
+    for (const el of root.querySelectorAll('*')) {
+      if (out.length >= max) break;
+      if (/^(svg|path|g|use|circle|rect)$/i.test(el.tagName)) continue;
+      const r = { tag: el.tagName.toLowerCase() };
+      for (const a of ['id', 'role', 'data-testid', 'data-cy', 'data-nx-name', 'aria-selected', 'aria-label', 'tabindex'])
+        if (el.hasAttribute(a)) r[a] = String(el.getAttribute(a)).slice(0, 50);
+      if (!el.children.length) { const t = txt(el); if (t && t.length < 50) r.text = t; }
+      r.vis = widac(el);
+      out.push(r);
+    }
+    return out;
+  }
+
+  /* ----- Stan ----- */
   function stateWrap() {
     const w = $('[data-cy="parameters.state"]');
     if (w) return w;
     const lab = [...document.querySelectorAll('label,legend,p,span,h3,h4')].find(l => /^stan\*?$/i.test(txt(l)) && widac(l));
     return lab ? (lab.closest('[data-testid],fieldset,div') || lab.parentElement) : null;
   }
+  const stateInput = wrap => wrap.querySelector('input[role="combobox"]') || wrap.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])');
+  const stateToggle = wrap => wrap.querySelector('button[aria-expanded],button[data-referenceinput-open],[data-testid="dropdown-head-button"],[data-testid="dropdown-expand-button"]');
+  function stateIsSet(wrap, word) {
+    const w = norm(word), inp = stateInput(wrap);
+    if (inp && norm(inp.value).startsWith(w)) return true;
+    const head = wrap.querySelector('[data-testid="dropdown-head"],[data-testid="dropdown-head-input"]');
+    if (head && norm(txt(head) || head.value).startsWith(w)) return true;
+    return !!wrap.querySelector('[aria-checked="true"],[aria-pressed="true"],[aria-selected="true"],input:checked') && norm(txt(wrap)).includes(w);
+  }
+  const stateIsOpen = wrap => {
+    const b = stateToggle(wrap);
+    return !!(wrap.querySelector('.n-referenceinput--open-true') || (b && b.getAttribute('aria-expanded') === 'true'));
+  };
+  function listRoots(wrap) {
+    const r = [...document.querySelectorAll('[data-nx-name="DropdownContainer"],[role="listbox"],[role="menu"],[role="menubar"],[role="dialog"],[data-testid="dropdown-list"]')].filter(widac);
+    r.push(wrap);
+    return r;
+  }
+  function findOption(wrap, word, wszedzie) {
+    const w = norm(word);
+    const lab = wrap.querySelector('label');
+    const ok = el => widac(el) && !/^(INPUT|TEXTAREA|SELECT|LABEL|SCRIPT|STYLE)$/.test(el.tagName) && !(lab && lab.contains(el)) && !(box && box.contains(el)) && !el.closest('textarea,[data-testid="description-widget"],[data-testid="title-field-wrapper"]') && norm(txt(el)) === w;
+    const roots = listRoots(wrap);
+    if (wszedzie) roots.push(document.body);
+    for (const root of roots) {
+      const c = [...root.querySelectorAll('*')].filter(ok);
+      const leaf = c.find(el => !c.some(o => o !== el && el.contains(o)));
+      if (leaf) return leaf.closest('[role="option"],[role="menuitem"],[role="radio"],[role="menuitemradio"],[data-testid="dropdown-item"],li,button,label') || leaf;
+    }
+    return null;
+  }
+  let listaPodglad = null;
   async function chooseState(word) {
     const wrap = stateWrap();
     if (!wrap || !word) return false;
-    const w = word.toLowerCase();
-    const isOpt = o => widac(o) && txt(o).toLowerCase().startsWith(w) && txt(o).length < 40;
-    const find = () => [...document.querySelectorAll('[role="option"],[role="menuitem"],[role="radio"],[role="menuitemradio"]')].find(isOpt)
-      || [...wrap.querySelectorAll('button,label,li,[role="button"]')].find(isOpt)            // stan jako przyciski
-      || [...document.querySelectorAll('[role="dialog"] li,[role="dialog"] button,[role="dialog"] label,[role="listbox"] li')].find(isOpt); // okienko od dołu
-    let opt = find();
+    if (stateIsSet(wrap, word)) return true;
+    let opt = findOption(wrap, word, false);
     if (!opt) {
-      const input = wrap.querySelector('input,[role="combobox"],button');
-      if (input) { input.focus(); input.click(); opt = await waitFor(find, 1500); }
-      if (!opt && wrap.querySelector('button') && wrap.querySelector('button') !== input) { wrap.querySelector('button').click(); opt = await waitFor(find, 3000); }
+      // otwórz listę RAZ: najpierw focus w polu (tak otwiera OLX), dopiero gdy nic, strzałka
+      const inp = stateInput(wrap), btn = stateToggle(wrap);
+      if (inp && !stateIsOpen(wrap)) { focusReact(inp); await sleep(500); }
+      if (!stateIsOpen(wrap) && !findOption(wrap, word, false) && btn) { tap(btn); await sleep(500); }
+      if (!stateIsOpen(wrap) && !findOption(wrap, word, false) && inp) { tap(inp); await sleep(500); }
+      opt = await waitFor(() => findOption(wrap, word, false), 2500) || findOption(wrap, word, stateIsOpen(wrap));
     }
-    if (!opt) return false;
-    opt.click();
-    return true;
+    if (!opt) {
+      const roots = listRoots(wrap).filter(r => r !== wrap);
+      listaPodglad = { otwarta: stateIsOpen(wrap), listy: roots.slice(0, 3).map(r => snap(r)), pole: snap(wrap, 30) };
+      const btn = stateToggle(wrap);
+      if (stateIsOpen(wrap) && btn) tap(btn); // zamknij listę, żeby nie zasłaniała formularza
+      return false;
+    }
+    tap(opt);
+    if (await waitFor(() => stateIsSet(wrap, word), 2000)) return true;
+    // zapas: klawiatura (strzałka w dół + Enter na podświetlonej opcji)
+    opt.focus && opt.focus();
+    opt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    if (await waitFor(() => stateIsSet(wrap, word), 1500)) return true;
+    listaPodglad = { kliknieto: snap(opt.parentElement || opt, 20), pole: snap(wrap, 30) };
+    return false;
   }
+
+  /* ----- Opis ----- */
+  // Na komputerze jest zwykłe pole #description. Na telefonie OLX pokazuje pole „#description_passive”
+  // (tylko do odczytu); po dotknięciu otwiera okno z prawdziwym polem #posting-description-text i przyciskiem „Gotowe”.
   function descField() {
-    return $('textarea#description') || $('textarea[name="description"]') || $('[data-testid="posting-description-text-area"]')
-      || [...document.querySelectorAll('textarea')].find(widac);
+    return $('textarea#description') || $('textarea#description_passive') || $('[data-testid="posting-description-text-area"]')
+      || [...document.querySelectorAll('textarea')].find(t => widac(t) && /^opis/i.test(txt(t.closest('[data-testid],div')?.querySelector('label') || t)));
+  }
+  const descModal = () => $('textarea#posting-description-text') || $('textarea[data-cy="posting-description-text"]');
+  function descCount() {
+    let n = -1;
+    for (const c of document.querySelectorAll('[data-testid="chars-info"]')) { const m = txt(c).match(/(\d+)\s*\/\s*\d{3,}/); if (m) n = Math.max(n, +m[1]); }
+    return n; // -1 = brak licznika
+  }
+  const descOk = (f, d) => { const n = descCount(); return n >= 0 ? n >= Math.min(d.trim().length, 40) : (f && f.value === d); };
+  async function fillDesc(d) {
+    const f = descField();
+    if (!f) return false;
+    if (descOk(f, d) && f.value === d) return true;
+    const passive = f.readOnly || /_passive$/.test(f.id);
+    if (!passive) {
+      typeInto(f, d);
+      return !!(await waitFor(() => descOk(f, d), 1500));
+    }
+    let m = descModal();
+    if (!m) { focusReact(f); m = await waitFor(descModal, 2500); }
+    if (!m) { tap(f); m = await waitFor(descModal, 2500); }
+    if (!m) throw new Error('nie otwiera się okno opisu');
+    typeInto(m, d);
+    await sleep(300);
+    const done = $('[data-cy="posting-description-done"]') || [...document.querySelectorAll('button')].find(b => /^\s*gotowe\s*$/i.test(b.textContent) && widac(b));
+    if (done) tap(done);
+    await waitFor(() => !descModal(), 2000);
+    return !!(await waitFor(() => descOk(descField(), d), 1500));
   }
 
   // Każde pole wypełniamy, gdy pojawi się na ekranie. Dzięki temu działa i na komputerze
@@ -137,14 +243,14 @@
     const photos = (ad.photos || []).slice(0, 8);
     const todo = { t: 'tytuł', ph: photos.length ? 'zdjęcia' : null, price: ad.price ? 'cena' : null, d: ad.d ? 'opis' : null, st: ad.cond ? 'stan' : null };
     Object.keys(todo).forEach(k => { if (!todo[k]) delete todo[k]; });
-    const seen = {}, tries = { st: 0 }, done = [], bledy = [];
+    const seen = {}, tries = { st: 0, d: 0 }, done = [], bledy = [];
     let raporty = 0, ostatni = '', tRap = 0;
     const raport = (powod) => {
       if (!id || raporty >= 15) return;
-      const b = budowa(), sig = JSON.stringify(b);
+      const b = budowa(), sig = JSON.stringify([b, listaPodglad, done]);
       if (sig === ostatni && powod !== 'koniec') return;
       ostatni = sig; raporty++;
-      wyslij(id, { ver: VER, powod, url: location.href, ua: navigator.userAgent, czas: new Date().toISOString(), zrobione: done, czeka: Object.values(todo), bledy, budowa: b });
+      wyslij(id, { ver: VER, powod, url: location.href, ua: navigator.userAgent, czas: new Date().toISOString(), zrobione: done, czeka: Object.values(todo), bledy, opisLicznik: descCount(), lista: listaPodglad, budowa: b });
     };
     let nextClicked = false, busy = false;
     const ready = (k, el) => { if (!el) { delete seen[k]; return false; } seen[k] = seen[k] || Date.now(); return Date.now() - seen[k] > 600; };
@@ -190,18 +296,18 @@
         });
         await pole('opis', async () => {
           const desc = descField();
-          if (todo.d && ready('d', desc)) {
-            typeInto(desc, ad.d);
-            if (desc.value !== ad.d) throw new Error('pole nie przyjęło tekstu');
-            finish('d'); status();
+          if (todo.d && tries.d < 4 && ready('d', desc)) {
+            tries.d++;
+            if (await fillDesc(ad.d)) { finish('d'); status(); }
+            else if (tries.d >= 4) { todo.d = 'opis (wklej sam z aplikacji)'; status(); }
           }
         });
         await pole('stan', async () => {
           const stw = stateWrap();
-          if (todo.st && tries.st < 3 && ready('st', stw)) {
+          if (todo.st && tries.st < 5 && ready('st', stw) && !descModal()) {
             tries.st++;
             if (await chooseState(ad.cond)) { finish('st'); status(); }
-            else if (tries.st >= 3) { todo.st = 'stan („' + ad.cond + '” — wybierz sam)'; status(); }
+            else if (tries.st >= 5) { todo.st = 'stan („' + ad.cond + '” — wybierz sam)'; status(); }
           }
         });
         if (Object.keys(todo).length && Date.now() - tRap > 4000) { tRap = Date.now(); raport('czekam'); }
@@ -212,7 +318,7 @@
     const t0 = Date.now();
     while (Date.now() - t0 < 20 * 60 * 1000) {
       await step();
-      const left = Object.keys(todo).filter(k => !(k === 'st' && tries.st >= 3));
+      const left = Object.keys(todo).filter(k => !(k === 'st' && tries.st >= 5) && !(k === 'd' && tries.d >= 4));
       if (!left.length) break;
       await sleep(400);
     }
