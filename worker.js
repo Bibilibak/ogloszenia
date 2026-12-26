@@ -3,10 +3,43 @@
 // Ustawienia Workera:
 //   GEMINI_KEY  – sekret: klucz z aistudio.google.com
 //   KOD         – sekret: kod dostępu dla grupy (wpisuje się go raz w aplikacji)
-//   OLX         – powiązanie KV (Workers KV): ogłoszenia czekające na wpisanie w OLX, każde żyje godzinę
+//   OLX         – powiązanie KV (Workers KV): ogłoszenia czekające na wpisanie w OLX, każde żyje godzinę; tu też dzienne liczniki
 
 const DOZWOLONE = ['https://bibilibak.github.io', 'http://localhost:8000'];
 const API = 'https://generativelanguage.googleapis.com/v1beta';
+const MODELE = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']; // te same co PROBY w index.html
+
+// Limity (wszystko w darmowym planie Cloudflare)
+const LIMIT_AI_DZIEN = 300;   // zapytań do AI na dobę, cała grupa razem (jedno „Zapytaj AI” to 1–3 zapytania)
+const LIMIT_OLX_DZIEN = 100;  // ogłoszeń wysłanych do OLX na dobę, cała grupa razem
+const LIMIT_AI_IP = 30;       // zapytań do AI z jednego adresu na 10 minut
+const LIMIT_ZLY_KOD = 10;     // błędnych kodów z jednego adresu na 10 minut
+const MAX_AI = 15e6;          // znaków w jednym zapytaniu do AI (zdjęcia + polecenie)
+const OKNO = 10 * 60 * 1000;
+
+// Liczniki na adres są w pamięci Workera: nic nie kosztują, ale Cloudflare czasem je zeruje.
+// Dlatego kod grupy i tak musi być długi i losowy.
+const pamiec = new Map();
+function ile(klucz, dodaj) {
+  const teraz = Date.now();
+  if (pamiec.size > 5000) for (const [k, v] of pamiec) if (v.do < teraz) pamiec.delete(k);
+  let w = pamiec.get(klucz);
+  if (!w || w.do < teraz) w = { n: 0, do: teraz + OKNO };
+  if (dodaj) { w.n++; pamiec.set(klucz, w); }
+  return w.n;
+}
+// Licznik dobowy w KV. Gdy KV chwilowo nie działa, nie blokuje grupy.
+async function ponadDzien(env, nazwa, max) {
+  if (!env.OLX) return false;
+  const k = 'licznik:' + nazwa + ':' + new Date().toISOString().slice(0, 10);
+  try {
+    const n = +(await env.OLX.get(k)) || 0;
+    if (n >= max) return true;
+    await env.OLX.put(k, String(n + 1), { expirationTtl: 2 * 86400 });
+  } catch {}
+  return false;
+}
+const zaDuze = (req, max) => +(req.headers.get('Content-Length') || 0) > max;
 
 function cors(origin) {
   return {
@@ -56,18 +89,17 @@ export default {
     }
 
     // POST /diag/<id> – skrypt na OLX przysyła budowę formularza (bez wpisanych wartości), gdy czegoś nie znalazł.
-    // Przyjmowane tylko dla istniejącego ogłoszenia. GET /diag – ostatni raport (do poprawiania skryptu).
+    // Przyjmowane tylko dla istniejącego ogłoszenia. Odczyt (GET /diag) jest niżej i wymaga kodu.
     const dg = url.pathname.match(/^\/diag\/([a-f0-9-]{36})$/);
     const naDiag = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
     if (req.method === 'POST' && dg && env.OLX) {
       if (!(await env.OLX.get('ad:' + dg[1]))) return new Response('{"error":"brak ogłoszenia"}', { status: 404, headers: naDiag });
+      if (zaDuze(req, 1e6)) return new Response('{"error":"za duże"}', { status: 413, headers: naDiag });
       const t = await req.text();
       if (t.length > 300000) return new Response('{"error":"za duże"}', { status: 413, headers: naDiag });
       await env.OLX.put('diag:ostatni', t, { expirationTtl: 3 * 86400 });
       return new Response('{"ok":true}', { headers: naDiag });
     }
-    if (req.method === 'GET' && url.pathname === '/diag' && env.OLX)
-      return new Response((await env.OLX.get('diag:ostatni')) || '{}', { headers: naDiag });
 
     if (!env.GEMINI_KEY || !env.KOD) return odp({ error: 'Serwer nie ma ustawionego klucza albo kodu.' }, 500, origin);
     // Kod przychodzi zakodowany (encodeURIComponent), bo nagłówki nie znoszą polskich liter.
@@ -75,7 +107,13 @@ export default {
     const norm = s => s.normalize('NFC').trim().toLowerCase();
     let kod = '';
     try { kod = decodeURIComponent(req.headers.get('X-Kod') || ''); } catch {}
-    if (norm(kod) !== norm(env.KOD)) return odp({ error: 'Zły kod dostępu.' }, 401, origin);
+    const ip = req.headers.get('CF-Connecting-IP') || '?';
+    if (ile('kod:' + ip) >= LIMIT_ZLY_KOD) return odp({ error: 'Za dużo błędnych kodów. Spróbuj za 10 minut.', limit: true }, 429, origin);
+    if (norm(kod) !== norm(env.KOD)) { ile('kod:' + ip, true); return odp({ error: 'Zły kod dostępu.' }, 401, origin); }
+
+    // GET /diag – ostatni raport ze skryptu OLX (do poprawiania skryptu)
+    if (req.method === 'GET' && url.pathname === '/diag')
+      return new Response((env.OLX && await env.OLX.get('diag:ostatni')) || '{}', { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(origin) } });
 
     const naglowki = { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY };
 
@@ -91,14 +129,20 @@ export default {
 
     // POST /gemini  { model, body }  → generateContent
     if (req.method === 'POST' && url.pathname === '/gemini') {
+      const duze = () => odp({ error: 'Za dużo zdjęć naraz. Usuń kilka i spróbuj jeszcze raz.', limit: true }, 413, origin);
+      if (zaDuze(req, MAX_AI * 1.1)) return duze();
+      const surowe = await req.text();
+      if (surowe.length > MAX_AI) return duze();
       let dane;
-      try { dane = await req.json(); } catch { return odp({ error: 'Złe zapytanie.' }, 400, origin); }
+      try { dane = JSON.parse(surowe) || {}; } catch { return odp({ error: 'Złe zapytanie.' }, 400, origin); }
       const model = String(dane.model || '');
-      if (!/^gemini-[a-z0-9.\-]+$/.test(model)) return odp({ error: 'Niedozwolony model.' }, 400, origin);
+      if (!MODELE.includes(model)) return odp({ error: 'Niedozwolony model.' }, 400, origin);
+      if (ile('ai:' + ip, true) > LIMIT_AI_IP) return odp({ error: 'Za dużo zapytań naraz. Spróbuj za 10 minut.', limit: true }, 429, origin);
+      if (await ponadDzien(env, 'ai', LIMIT_AI_DZIEN)) return odp({ error: 'Dzienny limit AI dla grupy się skończył. Wróci jutro.', limit: true }, 429, origin);
       const r = await fetch(`${API}/models/${model}:generateContent`, {
         method: 'POST',
         headers: naglowki,
-        body: JSON.stringify(dane.body || {}),
+        body: JSON.stringify({ contents: dane.body?.contents, generationConfig: { temperature: 0.4, maxOutputTokens: 8192 } }), // tylko treść: bez narzędzi i własnych ustawień
       });
       return new Response(r.body, {
         status: r.status,
@@ -109,9 +153,11 @@ export default {
     // POST /olx  { t, d, price, cond, photos[] } → { id }  – aplikacja odkłada ogłoszenie dla skryptu na OLX
     if (req.method === 'POST' && url.pathname === '/olx') {
       if (!env.OLX) return odp({ error: 'Serwer nie ma schowka OLX (powiązanie KV „OLX”).' }, 500, origin);
+      if (zaDuze(req, 22e6)) return odp({ error: 'Za duże ogłoszenie (za dużo zdjęć).' }, 413, origin);
       const tekst = await req.text();
       if (tekst.length > 20e6) return odp({ error: 'Za duże ogłoszenie (za dużo zdjęć).' }, 413, origin);
       try { JSON.parse(tekst); } catch { return odp({ error: 'Złe zapytanie.' }, 400, origin); }
+      if (await ponadDzien(env, 'olx', LIMIT_OLX_DZIEN)) return odp({ error: 'Dzienny limit ogłoszeń OLX dla grupy się skończył. Wróci jutro.', limit: true }, 429, origin);
       const id = crypto.randomUUID();
       await env.OLX.put('ad:' + id, tekst, { expirationTtl: 3600 });
       return odp({ id }, 200, origin);

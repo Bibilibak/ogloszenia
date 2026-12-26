@@ -119,6 +119,7 @@ details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:3
 
 <main>
   <section id="list">
+    <div id="draftBox"></div>
     <div id="soldAlert"></div>
     <div class="card">
       <div class="tabs" id="lTabs"></div>
@@ -134,6 +135,7 @@ details.alt summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:3
       <h2>1. Zdjęcia</h2>
       <label class="drop" for="file"><b>Dodaj zdjęcia</b>Zrób zdjęcie aparatem albo wybierz z galerii. Możesz dodać kilka.</label>
       <input type="file" id="file" accept="image/*" multiple class="hidden">
+      <div class="warn" id="fileMsg" role="status" style="margin-top:8px"></div>
       <div class="photos" id="photos"></div>
       <div class="tools hidden" id="phTools">
         <b id="phSel"></b> <span class="mute">(dotknij zdjęcia, żeby wybrać inne)</span>
@@ -287,8 +289,22 @@ function flash(err){$('soldAlert').innerHTML=`<div class="alert">Nie udało się
 function show(v){
   ['list','new','view'].forEach(s=>$(s).classList.toggle('hidden',s!==v));
   $('bar').classList.toggle('hidden',v!=='new');$('btnNew').classList.toggle('hidden',v==='new');
-  if(v==='list')renderList();scrollTo(0,0);
+  if(v==='list'){renderDraftBox();renderList()}scrollTo(0,0);
 }
+/* zaczęty przedmiot nie znika po wyjściu na listę: wraca się do niego albo świadomie go usuwa */
+let draftOpen=false,armDraft=false;
+const draftDirty=()=>draftOpen&&(draft.photos.length>0||['name','cat','details','price','hint','outTitle','outDesc'].some(i=>$(i).value.trim()));
+function renderDraftBox(){
+  armDraft=false;
+  $('draftBox').innerHTML=draftDirty()?`<div class="alert"><b>Masz zaczęty przedmiot${$('name').value.trim()?': '+esc($('name').value.trim()):''}.</b> Nie jest jeszcze zapisany na liście.<div class="row" style="margin-top:8px"><button class="pri" data-dr="back">Wróć do niego</button><button data-dr="drop">Usuń zaczęty</button></div></div>`:'';
+}
+$('draftBox').onclick=e=>{
+  const b=e.target.closest('[data-dr]');if(!b)return;
+  if(b.dataset.dr==='back'){resumeDraft();return}
+  if(!armDraft){armDraft=true;b.textContent='Na pewno usunąć?';return}
+  draftOpen=false;draft.photos.forEach(p=>URL.revokeObjectURL(p.url));renderDraftBox();
+};
+function resumeDraft(){show('new');step(cur)}
 $('home').onclick=()=>show('list');
 
 /* ---------- zdjęcia ---------- */
@@ -305,7 +321,10 @@ async function thumbOf(blob){
 }
 $('file').onchange=async e=>{
   const fs=[...e.target.files];e.target.value='';
-  for(const f of fs){try{draft.photos.push(await shrink(f,1600,.88))}catch(err){}}
+  const zle=[],d=draft;$('fileMsg').textContent='';
+  for(const f of fs){try{d.photos.push(await shrink(f,1600,.88))}catch(err){zle.push(f.name||'zdjęcie')}}
+  if(draft!==d)return;
+  if(zle.length)$('fileMsg').textContent='Nie udało się odczytać: '+zle.join(', ')+'. Wybierz inne zdjęcie albo zrób zrzut ekranu tego i dodaj zrzut.';
   renderPhotos();
 };
 let sel=0;
@@ -442,6 +461,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(!
 
 /* ---------- kroki ---------- */
 $('btnNew').onclick=()=>{
+  if(draftDirty()){resumeDraft();return}
+  draftOpen=true;$('fileMsg').textContent='';
   draft={photos:[],posted:{},cats:null,brand:'',size:''};
   ['name','cat','details','price','hint','answer','outTitle','outDesc'].forEach(i=>$(i).value='');$('cond').value='Używany, dobry stan';cnt();
   ['why','shareMsg'].forEach(i=>$(i).textContent='');$('look').innerHTML='';
@@ -456,7 +477,7 @@ function step(s){
   navBar();scrollTo(0,0);
 }
 function navBar(){
-  $('back').textContent=cur===1?'Anuluj':'Wstecz';
+  $('back').textContent=cur===1?'← Lista':'Wstecz';
   $('next').textContent=cur===3?'Zapisz na liście':'Dalej';
   $('next').disabled=cur===1&&!draft?.photos.length;
 }
@@ -558,6 +579,7 @@ async function zapytaj(pr,parts){
     const r=await fetch(SERWER+'/gemini',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','X-Kod':encodeURIComponent(getKod())},body:JSON.stringify({model:pr.model,body})});
     const j=await r.json().catch(()=>({}));
     if(r.status===401){const e=new Error('Zły kod dostępu. Popraw go i spróbuj jeszcze raz.');e.stop=true;throw e}
+    if(j.limit){const e=new Error(j.error);e.limit=true;throw e}
     if(!r.ok)throw new Error(j.error?.message||j.error||'błąd '+r.status);
     const c=j.candidates?.[0],txt=(c?.content?.parts||[]).map(x=>x.text||'').join('');
     if(!txt)throw new Error('pusta odpowiedź');
@@ -567,7 +589,7 @@ async function zapytaj(pr,parts){
 }
 $('btnAI').onclick=async()=>{
   if(!getKod()){kodUI();$('aiStat').textContent='Najpierw wpisz kod dostępu.';$('kod').focus();return}
-  const btn=$('btnAI');btn.disabled=true;$('aiBox').className='ai hidden';
+  const btn=$('btnAI'),d=draft;btn.disabled=true;$('aiBox').className='ai hidden';
   try{
     $('aiStat').textContent='Przygotowuję zdjęcia…';
     const parts=[];
@@ -576,15 +598,16 @@ $('btnAI').onclick=async()=>{
     let wynik=null,blad=null;
     for(const pr of PROBY){
       $('aiStat').textContent=pr.opis;
-      try{wynik=await zapytaj(pr,parts);break}catch(e){blad=e;if(e.stop)break}
+      try{wynik=await zapytaj(pr,parts);break}catch(e){blad=e;if(e.stop||e.limit)break}
     }
+    if(draft!==d){btn.disabled=false;$('aiStat').textContent='';return} // w międzyczasie zaczęto inny przedmiot
     if(!wynik)throw blad;
     $('aiStat').textContent='';
     const src=wynik.src.slice(0,5),extra=src.length?'<div class="why">Źródła cen:</div><div class="src">'+src.map(w=>`<a href="${esc(w.uri)}" target="_blank" rel="noopener">${esc(w.title||w.uri)}</a>`).join('')+'</div>':'';
     await fillFrom(wynik.r,'przez AI',extra);
   }catch(e){
     $('aiStat').textContent='';
-    aiMsg('Nie udało się zapytać AI ('+esc(e?.message||e)+'). '+(e?.stop?'':'Darmowe AI bywa przeciążone: spróbuj za chwilę albo użyj swojego czatu (rozwiń niżej).'),1);
+    aiMsg('Nie udało się zapytać AI ('+esc(e?.message||e)+'). '+(e?.stop?'':e?.limit?'Możesz użyć swojego czatu (rozwiń niżej).':'Darmowe AI bywa przeciążone: spróbuj za chwilę albo użyj swojego czatu (rozwiń niżej).'),1);
     if(e?.stop){localStorage.removeItem('ogloszenia-kod');kodUI()}
   }
   btn.disabled=false;
@@ -697,7 +720,7 @@ async function saveDraft(){
     const f=fields(),pl={};Object.keys(P).forEach(k=>pl[k]=draft.posted[k]?'done':'');
     const d=draftData(),it={id:newId(),name:f.name,price:+f.price||0,cond:f.cond,cat:f.cat,cats:draft.cats,brand:draft.brand,size:draft.size,details:f.details,pickup:f.pickup,note:f.note,pl,sold:false,
       ad:{t:d.t||f.name,d:d.d},created:Date.now(),photos:draft.photos.map(p=>p.blob),thumb:draft.photos[0]?await thumbOf(draft.photos[0].blob):''};
-    await put(it);lview='act';show('list');
+    await put(it);draftOpen=false;lview='act';show('list');
   }catch(e){$('saveMsg').textContent='Nie udało się zapisać ('+(e?.message||e)+').'}
   $('next').disabled=false;
 }
