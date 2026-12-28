@@ -1,0 +1,15 @@
+# sekrety, zależności i lokalne bazy
+.env
+.env.*
+!.env.example
+.dev.vars
+.venv/
+node_modules/
+__pycache__/
+*.db
+*.sqlite
+*.sqlite3
+*.jks
+*.keystore
+.wrangler/
+dist/
